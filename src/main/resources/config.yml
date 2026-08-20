@@ -1,0 +1,278 @@
+# ---------------------------------------------------------------------------
+#  The Towers - configuration
+#
+#  Every coordinate below was extracted from the original 2013 command-block
+#  map, so the defaults reproduce the original gameplay 1:1.  Adjust them only
+#  if you have edited the map geometry.
+# ---------------------------------------------------------------------------
+
+# Name of the world folder holding the map. It must sit next to your main
+# world folder, and it must NOT be the server's main world (Bukkit cannot
+# unload that one, which the WORLD_SWAP reset needs).
+world: "The Towers"
+
+# Load the world at startup if it is not already loaded. Leave this on unless
+# a world manager such as Multiverse owns the world.
+auto-load-world: true
+
+match:
+  # Points required to win. The original map's book says "score 10 points".
+  target-points: 10
+  # Minimum players each team needs before a countdown can start.
+  min-players-per-team: 1
+  # Seconds of countdown once both teams press "ready".
+  countdown-seconds: 10
+  # Hard time limit in seconds; 0 disables it. On expiry the leader wins.
+  time-limit-seconds: 0
+  # Fixed world time during a match (900 = morning, as the original map set).
+  time-of-day: 900
+  # Seconds of "celebration" after a win, before the map is reset.
+  celebration-seconds: 20
+  # Original map gave everyone creative + TNT + flint & steel after the win.
+  celebration-creative: true
+  friendly-fire: false
+  # Automatically start the countdown as soon as both teams are ready.
+  auto-start: true
+  # Automatically re-open the lobby once the reset finishes.
+  auto-restart: true
+
+respawn:
+  # Seconds a dead player waits in the respawn room before being launched.
+  delay-seconds: 3
+  # Spawn protection / anti spawn-camp effects, mirroring the original map.
+  effects:
+    - { type: RESISTANCE, seconds: 8, amplifier: 127 }
+    - { type: HASTE, seconds: 8, amplifier: 127 }
+    - { type: SPEED, seconds: 4, amplifier: 0 }
+    - { type: STRENGTH, seconds: 2, amplifier: 15 }
+  # Food handed out on every respawn (original: 8 baked potatoes).
+  food-item: BAKED_POTATO
+  food-amount: 8
+  # Give dyed leather armour in the team colour. Enforces the map's
+  # "don't wear the other team's armour" rule automatically.
+  team-armor: true
+
+lobby:
+  # Food given when entering the lobby (original: 64 baked potatoes).
+  food-item: BAKED_POTATO
+  food-amount: 64
+  # Give the "The Towers" rule book on join.
+  give-rule-book: true
+
+arena:
+  # Item spawners that replace the original vanilla item-spawner blocks.
+  item-spawners:
+    - { item: IRON_INGOT, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1138.5 }
+    - { item: EXPERIENCE_BOTTLE, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1166.5 }
+  # Items dropped in the arena despawn after this many seconds (0 = vanilla).
+  item-despawn-seconds: 120
+  # Players who fall below this Y are killed immediately instead of drifting
+  # down to the world floor. (Dropped items and arrows are handled by
+  # item-despawn-seconds and by the entity sweep during a reset.)
+  void-y: 150
+
+reset:
+  # How the map is restored after a match.
+  #
+  #   WORLD_SWAP  Unload the world, copy the pristine region files straight
+  #               back over the live ones, reload. Byte-for-byte identical to
+  #               the original map - nothing can leak, because nothing is
+  #               replayed. Costs a few seconds of world reload, and needs a
+  #               second world to park players in (see fallback-world).
+  #
+  #   ROLLBACK    Replay a journal of every block the match touched, in
+  #               reverse. No downtime at all, but it is only as complete as
+  #               the events Bukkit fires; an exotic block mutation nothing
+  #               listens for would survive the reset.
+  #
+  #   AUTO        WORLD_SWAP when a fallback world exists, ROLLBACK otherwise.
+  strategy: AUTO
+
+  # World players are parked in while the arena world is unloaded. Empty means
+  # "first loaded world that is not the arena", which is normally the server's
+  # main world. The arena world must NOT be the server's main world.
+  fallback-world: ""
+
+  # WORLD_SWAP: restore only the region files a match actually touched, rather
+  # than the whole world folder. Touched regions are derived from the change
+  # journal plus the managed regions below, so this stays exact.
+  swap-only-dirty-regions: true
+  # WORLD_SWAP: also restore level.dat (time, weather, gamerules).
+  swap-restore-level-dat: true
+
+  # ROLLBACK: blocks restored per server tick while rolling the map back.
+  blocks-per-tick: 4000
+  # ROLLBACK: also restore the contents of every container inside the arena.
+  restore-containers: true
+  # Remove dropped items / arrows / primed TNT inside the arena.
+  clear-entities: true
+  # Journal block changes to the database so a server crash mid-match can
+  # still be rolled back on the next startup. (ROLLBACK only; WORLD_SWAP is
+  # inherently crash-safe because the pristine copy never changes.)
+  crash-safe-journal: true
+
+  # Files and folders never copied into the pristine template.
+  template-excludes:
+    - session.lock
+    - uid.dat
+    - playerdata
+    - stats
+    - advancements
+    - data
+
+protection:
+  # Nobody may build inside the tower regions (covers both map rules:
+  # "don't build in the opponents spawn" and "don't build in the scorebox").
+  protect-towers: true
+  # Containers inside the arena cannot be broken.
+  protect-containers: true
+  # Nobody may build inside / towards the observer deck.
+  protect-observer-deck: true
+  # Blocks players are never allowed to place anywhere in the arena.
+  blacklisted-blocks:
+    - BEDROCK
+    - COMMAND_BLOCK
+    - CHAIN_COMMAND_BLOCK
+    - REPEATING_COMMAND_BLOCK
+    - STRUCTURE_BLOCK
+    - BARRIER
+    - SPAWNER
+    - LAVA_BUCKET
+    - WATER_BUCKET
+    - END_PORTAL_FRAME
+
+database:
+  # SQLite file, relative to the plugin data folder.
+  file: "towers.db"
+
+# ---------------------------------------------------------------------------
+#  Legacy command-block machinery
+#
+#  The original map drove everything from ~120 command blocks fed by always-on
+#  redstone clocks. That machinery is pure overhead once this plugin runs the
+#  game, so `/towers purge-legacy` strips it out of the regions below. The
+#  regions only cover the hidden control rooms, never anything players see.
+# ---------------------------------------------------------------------------
+legacy:
+  # Strip the machinery automatically the first time the plugin enables.
+  auto-purge-on-enable: false
+  # Also drop the map's leftover vanilla scoreboard objectives and teams.
+  purge-scoreboard: true
+  control-rooms:
+    # Scoring / win / celebration circuits under the world spawn room.
+    - { min: { x: -12, y: 50, z: -16 },  max: { x: 12, y: 62, z: 16 } }
+    # Countdown and match-start circuits under the lobby island.
+    - { min: { x: -12, y: 50, z: 984 },  max: { x: 12, y: 62, z: 1030 } }
+    # Join / leave / respawn circuits under the lobby floor.
+    - { min: { x: -56, y: 58, z: 984 },  max: { x: 56, y: 63, z: 1032 } }
+    # Spawn / map teleport pads.
+    - { min: { x: -4,  y: 69, z: 1026 }, max: { x: 4,  y: 73, z: 1032 } }
+    # Observer deck exit circuit.
+    - { min: { x: -4,  y: 195, z: 1070 }, max: { x: 4, y: 200, z: 1082 } }
+    # The two vanilla item spawners inside the middle towers. Without this
+    # they keep running alongside arena.item-spawners and double the loot.
+    - { min: { x: -1,  y: 183, z: 1136 }, max: { x: 1, y: 187, z: 1168 } }
+  # Blocks removed inside the control rooms above.
+  machinery:
+    - COMMAND_BLOCK
+    - CHAIN_COMMAND_BLOCK
+    - REPEATING_COMMAND_BLOCK
+    - REPEATER
+    - COMPARATOR
+    - REDSTONE_WIRE
+    - REDSTONE_TORCH
+    - REDSTONE_WALL_TORCH
+    - REDSTONE_BLOCK
+    - REDSTONE_LAMP
+    - DAYLIGHT_DETECTOR
+    - OBSERVER
+    - PISTON
+    - STICKY_PISTON
+    - PISTON_HEAD
+    - MOVING_PISTON
+    - DROPPER
+    - DISPENSER
+    - HOPPER
+    - NOTE_BLOCK
+    - TRIPWIRE
+    - TRIPWIRE_HOOK
+    - LEVER
+    - SPAWNER
+  # Legacy scoreboard objectives left behind by the command blocks.
+  scoreboard-objectives:
+    - scoreRed
+    - scoreBlue
+    - joinRed
+    - joinBlue
+    - leaveRed
+    - leaveBlue
+    - joinObs
+    - leaveObs
+    - respawnRed
+    - respawnBlue
+    - spawn
+    - teamPoints
+    - playerPoints
+
+# ---------------------------------------------------------------------------
+#  Geometry - extracted from the original map
+# ---------------------------------------------------------------------------
+locations:
+  lobby-spawn:    { x: 0.5,   y: 64.0,  z: 1024.5, yaw: 180.0, pitch: 0.0 }
+  hub:            { x: 0.5,   y: 70.0,  z: 1024.5, yaw: 180.0, pitch: 0.0 }
+  map-preview:    { x: 0.5,   y: 192.0, z: 1152.5, yaw: 0.0,   pitch: 0.0 }
+  # The arena is at higher Z than the deck, so observers look south (+Z).
+  observer-spawn: { x: 0.5,   y: 197.0, z: 1085.5, yaw: 0.0,   pitch: 0.0 }
+  observer-exit:  { x: 0.5,   y: 64.0,  z: 1029.5, yaw: 180.0, pitch: 0.0 }
+  # Yaw: 0 = +Z, 90 = -X, -90 = +X, 180 = -Z. Both teams look inward, towards
+  # the middle of the map - Red sits at +X so it looks west, Blue looks east.
+  ready-room:
+    RED:  { x: 19.5,  y: 64.0, z: 992.5, yaw: 90.0,  pitch: 0.0 }
+    BLUE: { x: -19.5, y: 64.0, z: 992.5, yaw: -90.0, pitch: 0.0 }
+  respawn-room:
+    RED:  { x: 40.5,  y: 64.0, z: 1024.5, yaw: 90.0,  pitch: 0.0 }
+    BLUE: { x: -40.5, y: 64.0, z: 1024.5, yaw: -90.0, pitch: 0.0 }
+  # The spawn chamber's only exit faces the centre of the map; the opposite
+  # yaw would spawn players staring at the back wall.
+  tower-spawn:
+    RED:  { x: 84.5,  y: 192.0, z: 1152.5, yaw: 90.0,  pitch: 0.0 }
+    BLUE: { x: -84.5, y: 192.0, z: 1152.5, yaw: -90.0, pitch: 0.0 }
+
+regions:
+  # Everything a match may touch: both towers, the three middle towers and
+  # all of the supply platforms.
+  arena:          { min: { x: -92, y: 178, z: 1128 }, max: { x: 92, y: 216, z: 1176 } }
+  # The lobby island, the two ready rooms and the respawn rooms.
+  lobby:          { min: { x: -60, y: 50,  z: 975 },  max: { x: 60, y: 100, z: 1040 } }
+  observer-deck:  { min: { x: -92, y: 146, z: 1068 }, max: { x: 92, y: 212, z: 1096 } }
+  # Standing inside your enemy's scorebox scores a point.
+  scorebox:
+    RED:  { min: { x: 83,  y: 200, z: 1151 }, max: { x: 85,  y: 203, z: 1153 } }
+    BLUE: { min: { x: -85, y: 200, z: 1151 }, max: { x: -83, y: 203, z: 1153 } }
+  # Whole tower shell - protected from building by everyone.
+  tower:
+    RED:  { min: { x: 78,  y: 186, z: 1147 }, max: { x: 88,  y: 209, z: 1157 } }
+    BLUE: { min: { x: -88, y: 186, z: 1147 }, max: { x: -78, y: 209, z: 1157 } }
+  # Inner spawn chamber; used for spawn-camp protection.
+  spawn-chamber:
+    RED:  { min: { x: 82,  y: 191, z: 1150 }, max: { x: 86,  y: 197, z: 1154 } }
+    BLUE: { min: { x: -86, y: 191, z: 1150 }, max: { x: -82, y: 197, z: 1154 } }
+
+# Pressure plates / buttons of the original map, wired to plugin actions.
+pads:
+  join-team:
+    RED:  { x: 8,  y: 65, z: 1024 }
+    BLUE: { x: -8, y: 65, z: 1024 }
+  leave-team:
+    RED:  { x: 16,  y: 65, z: 992 }
+    BLUE: { x: -16, y: 65, z: 992 }
+  ready:
+    RED:  { x: 21,  y: 64, z: 998 }
+    BLUE: { x: -21, y: 64, z: 986 }
+  join-observer: { x: 0, y: 65, z: 1032 }
+  leave-observer: { x: 0, y: 197, z: 1083 }
+  rule-book: { x: 0, y: 65, z: 1017 }
+  # Legacy plates that used to funnel dead players into the respawn rooms.
+  respawn-funnel:
+    RED:  { x: 32,  y: 63, z: 1024 }
+    BLUE: { x: -32, y: 63, z: 1024 }

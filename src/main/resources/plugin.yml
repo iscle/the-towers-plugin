@@ -1,0 +1,24 @@
+name: TheTowers
+version: '${version}'
+main: dev.iscle.thetowers.TheTowersPlugin
+api-version: '1.21'
+authors: [ iscle ]
+description: Gameplay engine and automatic map reset for the classic "The Towers" PvP map.
+website: https://github.com/iscle
+load: POSTWORLD
+
+commands:
+  towers:
+    description: The Towers player and administration commands.
+    usage: /<command> help
+    aliases: [ tt ]
+
+permissions:
+  towers.play:
+    description: Allows joining and playing matches.
+    default: true
+  towers.admin:
+    description: Allows administrating matches and the map reset engine.
+    default: op
+    children:
+      towers.play: true

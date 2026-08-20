@@ -1,0 +1,84 @@
+# MiniMessage formatted. Placeholders use <angle_brackets>.
+prefix: "<dark_gray>[<gradient:#5e9cff:#ff5e5e>The Towers</gradient><dark_gray>] <gray>"
+
+general:
+  no-permission: "<red>You are not allowed to do that."
+  players-only: "<red>Only players can run this command."
+  unknown-subcommand: "<red>Unknown subcommand. Try <white>/towers help<red>."
+  world-not-loaded: "<red>The Towers world is not loaded; the plugin is idle."
+
+team:
+  joined: "<player> <gray>joined <team>"
+  left: "<player> <gray>left <team>"
+  already-in: "<red>You are already on that team."
+  cannot-switch-mid-match: "<red>You cannot switch teams during a match."
+  balance: "<red>That would unbalance the teams."
+
+observer:
+  joined: "<gray>You are now an <green>Observer<gray>."
+  left: "<gray>You left the observer deck."
+
+ready:
+  marked: "<team> <gray>is ready."
+  unmarked: "<team> <gray>is no longer ready."
+  need-players: "<red>Each team needs at least <count> player(s)."
+
+countdown:
+  started: "<gray>The match starts in <yellow><seconds> <gray>seconds. <dark_gray>(step off the ready plate to cancel)"
+  cancelled: "<red>Countdown stopped."
+
+match:
+  started: "<green><bold>The match has started!"
+  scored: "<player> <gray>scored a point for <team>"
+  score-line: "<dark_red>Red <white><red_score> <dark_gray>- <white><blue_score> <blue>Blue"
+  won: "<team> <gray>wins the match!"
+  draw: "<gray>The match ended in a draw."
+  already-running: "<red>A match is already running."
+  not-running: "<red>No match is running."
+  aborted: "<red>The match was aborted by an administrator."
+  killed: "<victim> <gray>was killed by <killer>"
+  died: "<victim> <gray>died"
+  respawn-in: "<gray>Respawning in <yellow><seconds><gray>..."
+
+reset:
+  started: "<gray>Rolling the map back..."
+  finished: "<green>Map restored <gray>(<count> <unit> in <millis> ms)"
+  already-running: "<red>A reset is already in progress."
+  baseline-saved: "<green>Container baseline saved <gray>(<count> containers)"
+  failed: "<red>Map reset failed: <reason>"
+
+protection:
+  no-build-tower: "<red>You cannot build inside a tower."
+  no-build-observer: "<red>You cannot build near the observer deck."
+  no-build-outside: "<red>You cannot build outside the arena."
+  no-break-container: "<red>Supply chests cannot be broken."
+  blacklisted: "<red>That block is not allowed here."
+  enemy-armor: "<red>You cannot wear the other team's armour."
+
+# Boss bar and sidebar. These render through the legacy colour API, so keep
+# them simple - gradients and hex colours are downsampled.
+bossbar:
+  countdown: "<yellow>Starting in <white><seconds>s"
+  time-left: "<aqua>Time left <white><time>"
+  celebration: "<gold>Resetting the map soon..."
+  reset: "<gold><detail> <white><percent>%"
+
+sidebar:
+  title: "<aqua><bold>The Towers"
+  divider: "<dark_gray><strikethrough>                    "
+  red: "<dark_red><bold>Red <white><score>"
+  blue: "<blue><bold>Blue <white><score>"
+  target: "<gray>Target <white><points>"
+  team: "<gray>Team <value>"
+  team-lobby: "<gray>Lobby"
+  team-observer: "<green>Observer"
+  points: "<gray>Points <white><points>"
+  kd: "<gray>K/D <white><kills><dark_gray>/<white><deaths>"
+
+titles:
+  match-start: "<aqua>The Towers"
+  match-start-subtitle: "<gray>First to <points> points"
+
+stats:
+  header: "<gray>Statistics for <white><player>"
+  line: "<gray><label><dark_gray>: <white><value>"
