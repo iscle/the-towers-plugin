@@ -31,6 +31,24 @@ Gameplay is otherwise **faithful to the original**: same lobby, same pressure
 plates, same towers, same scoreboxes, same 10-point target, same anti-spawn-camp
 effects, same post-win creative-and-TNT celebration.
 
+### Differences from the original
+
+Gameplay is reproduced from the map's own command blocks, world data and item
+NBT, down to the Projectile Protection II on the team leggings. Three things
+are deliberately *not* the same:
+
+- **The rules are enforced** rather than asked for (see below).
+- **The map resets** between matches; the original had no way back.
+- **Observers use spectator mode** on 1.13+. The original made them invisible
+  players with Resistance 127, which also let them punch people. On 1.7.10,
+  where spectator mode does not exist, they get the original's invisibility
+  and flight — but still cannot deal or take damage.
+
+Everything else behaves as it did in 2013: scoring is a bare teleport home
+that costs you nothing and grants you nothing, dying spills your gear into the
+arena for whoever is standing over it, respawning is instant, and a dropped
+connection does not lose you your place in the match.
+
 ### Enforced rules
 
 The map's rule book asked players to follow five rules. All five are now

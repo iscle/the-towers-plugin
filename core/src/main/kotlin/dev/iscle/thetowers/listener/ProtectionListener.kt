@@ -6,14 +6,12 @@ import dev.iscle.thetowers.game.MatchContext
 import dev.iscle.thetowers.game.PlayerRegistry
 import dev.iscle.thetowers.platform.PlayerAdapter
 import dev.iscle.thetowers.ui.Messages
-import org.bukkit.GameMode
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
-import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.block.Action
 import org.bukkit.event.inventory.ClickType
@@ -40,12 +38,10 @@ class ProtectionListener(
         val session = registry.find(player) ?: return
 
         if (!context.isLive || !session.playing) {
-            // Lobby / observer inventories are read-only apart from chest UIs.
-            if (event.inventory.type == InventoryType.PLAYER ||
-                event.inventory.type == InventoryType.CRAFTING
-            ) {
-                if (player.gameMode != GameMode.CREATIVE) event.isCancelled = true
-            }
+            // Lobby players may rearrange their own inventory, as they could
+            // in the original; they just cannot drop anything (see onDrop).
+            // Observers get nothing to click.
+            if (session.observer) event.isCancelled = true
             return
         }
         // Cancel *any* click that touches the other team's gear, not just a

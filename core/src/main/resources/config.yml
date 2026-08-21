@@ -38,7 +38,9 @@ match:
 
 respawn:
   # Seconds a dead player waits in the respawn room before being launched.
-  delay-seconds: 3
+  # The original chained redstone straight from the respawn plate, so 0 is
+  # what the map actually did; raise it if you want to slow the pace down.
+  delay-seconds: 0
   # Spawn protection / anti spawn-camp effects, mirroring the original map.
   effects:
     - { type: RESISTANCE, seconds: 8, amplifier: 127 }
@@ -48,8 +50,10 @@ respawn:
   # Food handed out on every respawn (original: 8 baked potatoes).
   food-item: BAKED_POTATO
   food-amount: 8
-  # Give dyed leather armour in the team colour. Enforces the map's
-  # "don't wear the other team's armour" rule automatically.
+  # Hand out the team's dyed leather armour, exactly as found in the map's
+  # respawn-room chests: pure red or blue, ordinary breakable leather, with
+  # Projectile Protection II on the leggings. The original left you to grab
+  # it from the chests yourself.
   team-armor: true
 
 lobby:
@@ -64,8 +68,9 @@ arena:
   item-spawners:
     - { item: IRON_INGOT, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1138.5 }
     - { item: EXPERIENCE_BOTTLE, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1166.5 }
-  # Items dropped in the arena despawn after this many seconds (0 = vanilla).
-  item-despawn-seconds: 120
+  # Items dropped in the arena despawn after this many seconds. 0 keeps the
+  # vanilla five minutes, which is what the original map ran with.
+  item-despawn-seconds: 0
   # Players who fall below this Y are killed immediately instead of drifting
   # down to the world floor. (Dropped items and arrows are handled by
   # item-despawn-seconds and by the entity sweep during a reset.)

@@ -10,8 +10,11 @@ enum class GameTeam(
     val chatColor: ChatColor,
     val armorColor: Color,
 ) {
-    RED("Red", "Red", ChatColor.DARK_RED, Color.fromRGB(0xB02E26)),
-    BLUE("Blue", "Blue", ChatColor.BLUE, Color.fromRGB(0x3C44AA));
+    // Colours taken from the map itself: the scoreboard teams used dark red
+    // and dark blue, and the armour in the respawn-room chests is dyed pure
+    // red (0xFF0000) and pure blue (0x0000FF).
+    RED("Red", "Red", ChatColor.DARK_RED, Color.fromRGB(0xFF0000)),
+    BLUE("Blue", "Blue", ChatColor.DARK_BLUE, Color.fromRGB(0x0000FF));
 
     val opposite: GameTeam get() = if (this == RED) BLUE else RED
 

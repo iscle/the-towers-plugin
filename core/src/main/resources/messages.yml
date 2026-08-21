@@ -10,6 +10,7 @@ general:
 team:
   joined: "<player> &7joined <team>"
   left: "<player> &7left <team>"
+  rejoined: "<player> &7rejoined <team>"
   already-in: "&cYou are already on that team."
   cannot-switch-mid-match: "&cYou cannot switch teams during a match."
   balance: "&cThat would unbalance the teams."

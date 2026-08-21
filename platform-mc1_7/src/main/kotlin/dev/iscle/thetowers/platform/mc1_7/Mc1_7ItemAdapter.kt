@@ -3,6 +3,7 @@ package dev.iscle.thetowers.platform.mc1_7
 import dev.iscle.thetowers.platform.ItemAdapter
 import org.bukkit.Color
 import org.bukkit.Material
+import org.bukkit.enchantments.Enchantment
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BookMeta
 import org.bukkit.inventory.meta.LeatherArmorMeta
@@ -23,8 +24,12 @@ class Mc1_7ItemAdapter : ItemAdapter {
         val meta = stack.itemMeta ?: return stack
         if (meta is LeatherArmorMeta) meta.setColor(color)
         meta.displayName = displayName
-        meta.spigot().isUnbreakable = true
         stack.itemMeta = meta
+        return stack
+    }
+
+    override fun addProjectileProtection(stack: ItemStack, level: Int): ItemStack {
+        stack.addUnsafeEnchantment(Enchantment.PROTECTION_PROJECTILE, level)
         return stack
     }
 

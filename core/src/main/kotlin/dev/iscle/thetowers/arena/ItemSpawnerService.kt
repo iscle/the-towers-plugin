@@ -60,8 +60,18 @@ class ItemSpawnerService(
         } ?: 0
 
     private companion object {
+        /** `RequiredPlayerRange` on the map's spawners. */
         const val PLAYER_RANGE_SQ = 64.0 * 64.0
-        const val ITEM_RANGE_SQ = 3.0 * 3.0
-        const val MAX_STACKED = 8
+
+        /**
+         * `MaxNearbyEntities` on the map's spawners.
+         *
+         * The vanilla check never actually fired, because it looks around the
+         * spawner block - which sits sealed in bedrock twenty blocks below
+         * where the items appear. Keeping the number honours the map's stated
+         * limit while still bounding the pile if despawning is turned off.
+         */
+        const val MAX_STACKED = 64
+        const val ITEM_RANGE_SQ = 8.0 * 8.0
     }
 }

@@ -94,13 +94,19 @@ class TeamService(
             return true
         }
         val team = session.team ?: return false
-        // Bailing out mid-match costs a death, otherwise leave-and-rejoin
-        // would be a free full heal with spawn protection.
-        if (context.isLive) session.deaths++
+        // No penalty for leaving mid-match: going back to the lobby already
+        // clears your inventory, so leaving and rejoining costs you exactly
+        // what dying costs you. That is what the original did too - its join
+        // circuit teleported you into the void.
         messages.broadcast("team.left", "player" to player.name, "team" to team.coloredName)
         sendToLobby(player)
         onReadyChanged?.invoke()
         return true
+    }
+
+    /** Announces a player resuming the match after a dropped connection. */
+    fun announceRejoin(player: Player, team: GameTeam) {
+        messages.broadcast("team.rejoined", "player" to player.name, "team" to team.coloredName)
     }
 
     /** Puts an existing observer back on the deck after a world swap. */

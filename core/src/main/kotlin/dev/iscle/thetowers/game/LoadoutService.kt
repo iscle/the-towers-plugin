@@ -60,11 +60,19 @@ class LoadoutService(
 
     fun ruleBook(): ItemStack = items.writtenBook("The Towers", "Quijx", ruleBookPages)
 
+    /**
+     * The four pieces from the map's respawn-room chests, reproduced exactly:
+     * dyed in the team colour, ordinary breakable leather, and Projectile
+     * Protection II on the leggings only.
+     */
     private fun equipTeamArmor(player: Player, team: GameTeam) {
         val inventory = player.inventory
         inventory.helmet = teamPiece(Material.LEATHER_HELMET, team, "Helmet")
         inventory.chestplate = teamPiece(Material.LEATHER_CHESTPLATE, team, "Tunic")
-        inventory.leggings = teamPiece(Material.LEATHER_LEGGINGS, team, "Trousers")
+        inventory.leggings = items.addProjectileProtection(
+            teamPiece(Material.LEATHER_LEGGINGS, team, "Trousers"),
+            LEGGING_PROJECTILE_PROTECTION,
+        )
         inventory.boots = teamPiece(Material.LEATHER_BOOTS, team, "Boots")
     }
 
@@ -86,4 +94,9 @@ class LoadoutService(
     }
 
     private fun teamMarker(team: GameTeam): String = "${ChatColor.DARK_GRAY}${team.displayName} team gear"
+
+    private companion object {
+        /** As found on the leggings in the map's respawn-room chests. */
+        const val LEGGING_PROJECTILE_PROTECTION = 2
+    }
 }

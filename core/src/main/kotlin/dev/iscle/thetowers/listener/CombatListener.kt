@@ -70,9 +70,11 @@ class CombatListener(
         if (registry.find(victim)?.playing != true) return
         // The plugin announces deaths itself, with team colours.
         event.deathMessage = null
+        // Drops are deliberately left alone. The map runs with
+        // keepInventory=false, so a kill spills the loser's gear into the
+        // arena for whoever is standing over it - which is a large part of
+        // why the fight over the middle towers matters.
         event.keepInventory = false
-        event.drops.clear()
-        event.droppedExp = 0
         game.handleKill(victim, victim.killer)
     }
 

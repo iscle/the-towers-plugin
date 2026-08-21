@@ -28,10 +28,23 @@ class ConnectionListener(
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onJoin(event: PlayerJoinEvent) {
         val player = event.player
-        registry.register(player)
         stats.touch(player.uniqueId, player.name)
+
+        // Someone who dropped out of the running match gets their team, their
+        // score and their place back.
+        val resumed = if (game.state.isLive) registry.reclaim(player) else null
+        if (resumed == null) registry.register(player)
+
         sidebar.attach(player)
         if (!arena.isReady) return
+
+        val team = resumed?.team
+        if (team != null) {
+            sidebar.updateNameTag(player)
+            teams.announceRejoin(player, team)
+            respawns.scheduleDeploy(player, team)
+            return
+        }
         teams.sendToLobby(player)
         sidebar.updateNameTag(player)
     }
@@ -43,7 +56,9 @@ class ConnectionListener(
         sidebar.detach(player)
         pads.forget(player)
         val wasPlaying = registry.find(player)?.playing == true
-        registry.unregister(player)
+        // Hold the session only while a match is actually running; outside
+        // one there is nothing to come back to.
+        registry.unregister(player, retain = wasPlaying && game.state.isLive)
         // A leaver can drop a team below the minimum, so the lobby has to
         // re-evaluate - and the session is already gone, hence the direct call.
         if (wasPlaying) game.onRosterChanged()

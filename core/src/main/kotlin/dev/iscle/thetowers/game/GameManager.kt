@@ -190,10 +190,14 @@ class GameManager(
         if (scores.hasWon(team)) {
             endMatch(team)
         } else {
-            // Back to your own tower, exactly like the original map did.
+            // Straight back to your own tower, keeping everything you carried
+            // in. The original was a bare `/tp @p 84 192 1152` - no kit, no
+            // spawn protection - so scoring costs you nothing and grants you
+            // nothing beyond the point.
+            //
             // Deferred a tick: this runs inside a move/teleport event.
             scheduler.sync {
-                if (player.isOnline && context.isLive) respawns.deploy(player, team)
+                if (player.isOnline && context.isLive) player.teleport(arena.towerSpawn(team))
             }
             logger.fine("${player.name} scored for ${team.id} ($total/${config.match.targetPoints})")
         }
