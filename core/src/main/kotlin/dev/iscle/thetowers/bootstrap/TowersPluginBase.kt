@@ -1,10 +1,11 @@
-package dev.iscle.thetowers
+package dev.iscle.thetowers.bootstrap
 
-import dev.iscle.thetowers.bootstrap.TowersServices
 import dev.iscle.thetowers.command.TowersCommand
 import dev.iscle.thetowers.config.ConfigLoader
 import dev.iscle.thetowers.config.TowersConfig
+import dev.iscle.thetowers.platform.TowersPlatform
 import dev.iscle.thetowers.ui.Messages
+import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
@@ -15,22 +16,42 @@ import org.bukkit.plugin.java.JavaPlugin
  * replaces that with event-driven logic, and restores the map afterwards by
  * copying the pristine region files back over the live ones.
  *
- * Runs on Minecraft 1.7.10 through 1.21: everything the two eras disagree on
- * sits behind `platform-api`, and the right implementation is chosen here.
+ * Everything the Minecraft versions disagree on sits behind `platform-api`.
+ * A subclass supplies the one implementation its jar was built for; there is
+ * no runtime branching, because each jar only ever contains one.
  */
-class TheTowersPlugin : JavaPlugin(), TowersCommand.Host {
+abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
 
     private var services: TowersServices? = null
     private var messages: Messages? = null
 
-    override fun onEnable() {
+    /** The platform implementation bundled in this jar. */
+    protected abstract fun createPlatform(): TowersPlatform
+
+    /**
+     * Minecraft minor versions this jar is built for, e.g. `7..12`.
+     *
+     * Checked on enable so that installing the wrong jar produces one clear
+     * line in the log rather than a `NoSuchMethodError` twenty seconds later.
+     */
+    protected abstract val supportedVersions: IntRange
+
+    /** Name of the jar to use instead, mentioned when the check fails. */
+    protected abstract val otherVariant: String
+
+    final override fun onEnable() {
+        if (!checkServerVersion()) {
+            server.pluginManager.disablePlugin(this)
+            return
+        }
+
         saveDefaultConfig()
 
         val towersConfig = ConfigLoader(logger).load(config)
         val messages = Messages(this).apply { load() }
         this.messages = messages
 
-        val platform = PlatformDetector.detect(this, logger)
+        val platform = createPlatform()
         val services = TowersServices(this, towersConfig, messages, platform, this)
         this.services = services
 
@@ -57,7 +78,7 @@ class TheTowersPlugin : JavaPlugin(), TowersCommand.Host {
         logger.info("The Towers enabled (world '${towersConfig.worldName}', ${platform.name})")
     }
 
-    override fun onDisable() {
+    final override fun onDisable() {
         val services = services ?: return
         runCatching { services.game.disable() }
             .onFailure { logger.warning("Failed to shut down the game manager: ${it.message}") }
@@ -67,6 +88,24 @@ class TheTowersPlugin : JavaPlugin(), TowersCommand.Host {
         this.services = null
         this.messages = null
         logger.info("The Towers disabled")
+    }
+
+    /**
+     * @return false when this jar does not match the server it was dropped on.
+     */
+    private fun checkServerVersion(): Boolean {
+        val raw = Bukkit.getBukkitVersion()
+        val minor = Regex("""^\d+\.(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
+        if (minor == null) {
+            logger.warning("Could not read the server version from '$raw'; continuing anyway")
+            return true
+        }
+        if (minor in supportedVersions) return true
+        logger.severe(
+            "This is the ${supportedVersions.first}.x-${supportedVersions.last}.x build of The Towers, " +
+                "but this server is Minecraft 1.$minor. Install $otherVariant instead.",
+        )
+        return false
     }
 
     // ------------------------------------------------------ TowersCommand.Host
@@ -79,7 +118,7 @@ class TheTowersPlugin : JavaPlugin(), TowersCommand.Host {
      * save, and the auto-save pause that stops the server writing underneath
      * the copy.
      */
-    override fun captureWorldTemplate(onDone: (Boolean) -> Unit) {
+    final override fun captureWorldTemplate(onDone: (Boolean) -> Unit) {
         val services = services ?: return onDone(false)
         val scheduler = services.scheduler
         scheduler.ensureSync {
@@ -99,7 +138,7 @@ class TheTowersPlugin : JavaPlugin(), TowersCommand.Host {
         }
     }
 
-    override fun reloadMessages() {
+    final override fun reloadMessages() {
         reloadConfig()
         messages?.load()
         logger.info("Reloaded messages.yml (restart the server to apply config.yml geometry changes)")

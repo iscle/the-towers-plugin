@@ -19,7 +19,7 @@ This plugin replaces all of it.
 
 | The original map | This plugin |
 | --- | --- |
-| Only runs the version it was built for | One jar, Minecraft 1.7.10 through 1.21 |
+| Only runs the version it was built for | Runs on Minecraft 1.7.10 through 1.21 |
 | ~120 command blocks on redstone clocks, ticking forever | Event-driven; a single 1-second housekeeping task |
 | `@a[x,y,z,r=2]` scorebox scan every tick, per player | Scorebox check only when a player crosses a block boundary |
 | Two vanilla item spawners ticking constantly | Scheduled spawners with a nearby-player check and an entity cap |
@@ -120,8 +120,16 @@ swap when a template exists, or by replaying the journal when it does not.
 - The map folder placed next to your main world — it must not *be* the main
   world, because `WORLD_SWAP` needs to unload it
 
-One jar covers the whole range. See [Version support](#version-support) for how
-that works and what is actually verified.
+Two builds cover that range - pick the one for your server:
+
+| Jar | Minecraft |
+| --- | --- |
+| `the-towers-legacy-<version>.jar` | 1.7.10 – 1.12.2 |
+| `the-towers-modern-<version>.jar` | 1.13 and newer |
+
+Install the wrong one and it says so in one line and disables itself, rather
+than half-starting and failing later. See [Version support](#version-support)
+for why there are two.
 
 The map itself is from Minecraft 1.5. A 1.7.10 server reads it natively; a
 modern server converts it on load. Either way there is no manual conversion
@@ -131,7 +139,10 @@ step.
 
 ## Installation
 
-1. Drop `the-towers-<version>.jar` into `plugins/`.
+1. Drop the jar for your server version into `plugins/` — `the-towers-legacy`
+   for 1.7.10 – 1.12.2, `the-towers-modern` for 1.13 and newer. Both use the
+   same plugin name and `plugins/TheTowers` data folder, so config, stats and
+   the pristine template carry across if you ever upgrade the server.
 2. Put the map folder in the server directory, next to your main world. The
    folder name must match `world:` in the config (default `The Towers`).
 3. Start the server. The plugin loads the world itself — no Multiverse
@@ -242,8 +253,8 @@ Extracted from the world files, in case you want to edit the map or the config.
 ## Building
 
 ```bash
-./gradlew build          # -> build/libs/the-towers-<version>.jar
-./gradlew checkAll       # tests + the cross-version API check
+./gradlew build          # -> build/libs/the-towers-{legacy,modern}-<version>.jar
+./gradlew checkAll       # tests + the per-jar API verification
 ```
 
 The Gradle toolchain pulls Java 21 to *build* with; the output targets Java 8.
@@ -263,21 +274,33 @@ build it yourself, `mavenLocal()` is checked first, so a
 
 Minecraft 1.13 — the "flattening" — replaced numeric block ids with block
 states, and there is no single Bukkit API that spans it. So the plugin is split
-into modules, and the version-specific parts live behind one interface:
+into modules, the version-specific parts live behind one interface, and each
+shipped jar contains exactly one implementation of it:
 
 ```
 platform-api       what the two eras disagree on: blocks, items, players,
                    sidebar lines, chunk holds, titles and boss bars
-core               all of the gameplay. Compiled against the OLDEST API
+core               all of the gameplay, plus config.yml and messages.yml.
+                   Compiled against the OLDEST API
 platform-legacy    1.7.10 - 1.12.2   numeric ids, no spectator mode
 platform-modern    1.13+             BlockData, boss bars, titles
-plugin             detects the server version, picks one, shades the jar
+
+plugin-legacy      -> the-towers-legacy-<version>.jar
+plugin-modern      -> the-towers-modern-<version>.jar
 ```
 
 Compiling `core` against the 1.7.10 API is the enforcement mechanism: a call
-that only exists on modern servers simply will not compile there. The two
-platform implementations are only *loaded* once one is chosen, so the modern
-one referencing classes a 1.7.10 server has never heard of is harmless.
+that only exists on modern servers simply will not compile there.
+
+There is no runtime version detection and no reflection. Each jar carries one
+platform, wired at compile time, so nothing branches and neither jar contains
+code it will never run. Each one checks the server version on enable purely so
+that installing the wrong jar fails loudly and immediately:
+
+```
+[TheTowers] This is the 7.x-12.x build of The Towers, but this server is
+            Minecraft 1.21. Install the-towers-modern instead.
+```
 
 What the eras actually need differently:
 
@@ -297,17 +320,20 @@ file works on both sides.
 
 ### What is verified
 
-- **Both directions, at build time.** `./gradlew verifyApiCompatibility` pulls
-  every `org.bukkit` type, method and field out of the compiled
-  version-agnostic modules and checks each one against *both* the real 1.7.10
-  API and the 1.21.4 API, following supertypes. The compiler catches
-  "too new"; this catches "removed since". It runs in CI.
+- **Every shipped jar, at build time.** `./gradlew verifyApiCompatibility`
+  pulls every `org.bukkit` type, method and field out of each *built jar* and
+  resolves it — following supertypes — against the API of the era that jar
+  targets. The compiler catches "too new"; this catches "removed since", which
+  matters because `core` ships in both jars. It runs in CI.
 - **End to end on Paper 1.21.4**, against the original map folder: the world
   loads and converts, 37 supply containers are captured, and a block placed
   mid-match is gone again after the reset.
+- **The wrong-jar guard**, by dropping the legacy jar on Paper 1.21.4 and
+  confirming it refuses to enable with the message above.
 - **Unit tests** for the pieces where a silent bug would corrupt a restore:
-  block-position packing, region-file maths, the legacy 16-character sidebar
-  split and the legacy block serialisation round trip.
+  block-position packing, region-file maths, the material/potion alias table,
+  the legacy 16-character sidebar split and the legacy block serialisation
+  round trip.
 - **Not** runtime-tested on a real 1.7.10 server. Spigot stopped publishing
   1.7.10 build metadata, so BuildTools can no longer produce one and no public
   mirror serves a server jar. The 1.7.10 support rests on compiling against
@@ -320,10 +346,12 @@ file works on both sides.
 
 ```
 dev.iscle.thetowers
-├── TheTowersPlugin           entry point; detects the platform, wires nothing else
-├── PlatformDetector          1.13 and up -> modern, below -> legacy
+├── TheTowersLegacyPlugin     entry point of the legacy jar: supplies LegacyPlatform
+├── TheTowersModernPlugin     entry point of the modern jar: supplies ModernPlatform
 ├── platform/                 the version abstraction (platform-api module)
-├── bootstrap/TowersServices  the composition root: the whole object graph
+├── bootstrap/
+│   ├── TowersPluginBase      shared plugin lifecycle, one platform injected
+│   └── TowersServices        the composition root: the whole object graph
 ├── config/                   typed, immutable snapshot of config.yml
 ├── model/                    Cuboid, GameTeam, GameState, TowersPlayer, ...
 ├── game/                     match state machine, teams, scoring, respawns

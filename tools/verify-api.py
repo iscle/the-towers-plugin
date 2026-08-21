@@ -12,11 +12,12 @@ This walks the compiled classes, pulls every `org/bukkit` type and member out
 of the constant pool, and resolves each against the target API - following
 supertypes, because most calls land on an inherited member.
 
-Usage: verify-api.py <api.jar> <label> <classes-dir>...
+Usage: verify-api.py <api.jar> <label> <classes-dir-or-plugin-jar>...
 """
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -38,9 +39,37 @@ def batched(items, size):
         yield items[i:i + size]
 
 
-def collect_references(class_dirs):
+def plugin_classes(sources, workdir):
+    """
+    Class files to inspect.
+
+    Accepts directories or a built plugin jar. For a jar, only the plugin's
+    own classes are extracted - the relocated Kotlin runtime shaded alongside
+    them is not ours to check.
+    """
+    files = []
+    for source in sources:
+        path = Path(source)
+        if path.suffix == '.jar':
+            extracted = Path(workdir) / path.stem
+            with zipfile.ZipFile(path) as zf:
+                for entry in zf.namelist():
+                    if not entry.endswith('.class'):
+                        continue
+                    if not entry.startswith('dev/iscle/thetowers/'):
+                        continue
+                    if entry.startswith('dev/iscle/thetowers/libs/'):
+                        continue
+                    zf.extract(entry, extracted)
+            files.extend(extracted.rglob('*.class'))
+        else:
+            files.extend(path.rglob('*.class'))
+    return files
+
+
+def collect_references(sources, workdir):
     methods, fields, classes = set(), set(), set()
-    files = [p for d in class_dirs for p in Path(d).rglob('*.class')]
+    files = plugin_classes(sources, workdir)
     for chunk in batched(files, 80):
         out = subprocess.run(['javap', '-p', '-c'] + [str(p) for p in chunk],
                              capture_output=True, text=True).stdout
@@ -96,7 +125,8 @@ def declares(index, owner, member, seen=None):
 
 def main():
     jar, label = sys.argv[1], sys.argv[2]
-    methods, fields, classes = collect_references(sys.argv[3:])
+    with tempfile.TemporaryDirectory(prefix='towers-verify-') as workdir:
+        methods, fields, classes = collect_references(sys.argv[3:], workdir)
     index, known = build_index(jar)
 
     problems = []

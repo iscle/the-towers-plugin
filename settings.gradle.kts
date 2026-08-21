@@ -13,11 +13,14 @@ rootProject.name = "the-towers"
 
 // Version-agnostic contracts every module agrees on.
 include("platform-api")
-// All of the gameplay. Compiled against the *oldest* supported API so that it
-// physically cannot reach for something a 1.7.10 server does not have.
+// All of the gameplay, plus config.yml and messages.yml. Compiled against the
+// *oldest* supported API so that it physically cannot reach for something a
+// 1.7.10 server does not have.
 include("core")
 // One implementation of platform-api per Minecraft era.
 include("platform-legacy")
 include("platform-modern")
-// Bootstrap: picks an implementation at runtime and assembles the jar.
-include("plugin")
+// One shaded jar per era. Each contains exactly one platform, so there is no
+// runtime branching and no dead code in either.
+include("plugin-legacy")
+include("plugin-modern")

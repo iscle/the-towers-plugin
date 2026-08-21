@@ -21,14 +21,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      # Also runs verifyApiCompatibility, which checks every Bukkit symbol the
-      # version-agnostic modules use against both the 1.7.10 and the 1.21 API.
+      # checkAll also runs verifyApiCompatibility, which resolves every Bukkit
+      # symbol in each built jar against the API of the era it targets.
       - name: Build and verify
-        run: ./gradlew checkAll build --no-daemon
+        run: ./gradlew build checkAll --no-daemon
 
-      - name: Upload plugin jar
+      - name: Upload legacy jar (1.7.10 - 1.12.2)
         uses: actions/upload-artifact@v5
         with:
-          name: the-towers-plugin
-          path: build/libs/*.jar
+          name: the-towers-legacy
+          path: build/libs/the-towers-legacy-*.jar
+          if-no-files-found: error
+
+      - name: Upload modern jar (1.13+)
+        uses: actions/upload-artifact@v5
+        with:
+          name: the-towers-modern
+          path: build/libs/the-towers-modern-*.jar
           if-no-files-found: error
