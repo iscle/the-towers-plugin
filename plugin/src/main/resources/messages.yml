@@ -1,0 +1,88 @@
+# Colour codes use &, e.g. &c for red. Placeholders use <angle_brackets>.
+prefix: "&8[&9&lThe&r &c&lTowers&r&8] &7"
+
+general:
+  no-permission: "&cYou are not allowed to do that."
+  players-only: "&cOnly players can run this command."
+  unknown-subcommand: "&cUnknown subcommand. Try &f/towers help&c."
+  world-not-loaded: "&cThe Towers world is not loaded; the plugin is idle."
+
+team:
+  joined: "<player> &7joined <team>"
+  left: "<player> &7left <team>"
+  already-in: "&cYou are already on that team."
+  cannot-switch-mid-match: "&cYou cannot switch teams during a match."
+  balance: "&cThat would unbalance the teams."
+
+observer:
+  joined: "&7You are now an &aObserver&7."
+  left: "&7You left the observer deck."
+
+ready:
+  marked: "<team> &7is ready."
+  unmarked: "<team> &7is no longer ready."
+  need-players: "&cEach team needs at least <count> player(s)."
+
+countdown:
+  started: "&7The match starts in &e<seconds> &7seconds. &8(step off the ready plate to cancel)"
+  cancelled: "&cCountdown stopped."
+
+match:
+  started: "&a&lThe match has started!"
+  scored: "<player> &7scored a point for <team>"
+  score-line: "&4Red &f<red_score> &8- &f<blue_score> &9Blue"
+  won: "<team> &7wins the match!"
+  draw: "&7The match ended in a draw."
+  already-running: "&cA match is already running."
+  not-running: "&cNo match is running."
+  aborted: "&cThe match was aborted by an administrator."
+  killed: "<victim> &7was killed by <killer>"
+  died: "<victim> &7died"
+  respawn-in: "&7Respawning in &e<seconds>&7..."
+
+reset:
+  started: "&7Rolling the map back..."
+  finished: "&aMap restored &7(<count> <unit> in <millis> ms)"
+  already-running: "&cA reset is already in progress."
+  baseline-saved: "&aContainer baseline saved &7(<count> containers)"
+  failed: "&cMap reset failed: <reason>"
+
+protection:
+  no-build-tower: "&cYou cannot build inside a tower."
+  no-build-observer: "&cYou cannot build near the observer deck."
+  no-build-outside: "&cYou cannot build outside the arena."
+  no-break-container: "&cSupply chests cannot be broken."
+  blacklisted: "&cThat block is not allowed here."
+  enemy-armor: "&cYou cannot wear the other team's armour."
+
+# Progress bar and sidebar. On 1.7.10 there is no boss bar, so the progress
+# lines fall back to chat.
+#
+# Sidebar note: before 1.13 a sidebar line is capped at 16 characters for the
+# entry itself, extended by a 16-character team prefix. Keep these short or
+# they will be truncated on old servers.
+bossbar:
+  countdown: "&eStarting in &f<seconds>s"
+  time-left: "&bTime left &f<time>"
+  celebration: "&6Resetting the map soon..."
+  reset: "&6<detail> &f<percent>%"
+
+sidebar:
+  title: "&b&lThe Towers"
+  divider: "&8&m                    "
+  red: "&4&lRed &f<score>"
+  blue: "&9&lBlue &f<score>"
+  target: "&7Target &f<points>"
+  team: "&7Team <value>"
+  team-lobby: "&7Lobby"
+  team-observer: "&aObserver"
+  points: "&7Points &f<points>"
+  kd: "&7K/D &f<kills>&8/&f<deaths>"
+
+titles:
+  match-start: "&bThe Towers"
+  match-start-subtitle: "&7First to <points> points"
+
+stats:
+  header: "&7Statistics for &f<player>"
+  line: "&7<label>&8: &f<value>"

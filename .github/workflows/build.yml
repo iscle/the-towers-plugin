@@ -21,8 +21,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build
-        run: ./gradlew build --no-daemon
+      # Also runs verifyApiCompatibility, which checks every Bukkit symbol the
+      # version-agnostic modules use against both the 1.7.10 and the 1.21 API.
+      - name: Build and verify
+        run: ./gradlew checkAll build --no-daemon
 
       - name: Upload plugin jar
         uses: actions/upload-artifact@v5

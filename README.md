@@ -19,12 +19,13 @@ This plugin replaces all of it.
 
 | The original map | This plugin |
 | --- | --- |
+| Only runs the version it was built for | One jar, Minecraft 1.7.10 through 1.21 |
 | ~120 command blocks on redstone clocks, ticking forever | Event-driven; a single 1-second housekeeping task |
 | `@a[x,y,z,r=2]` scorebox scan every tick, per player | Scorebox check only when a player crosses a block boundary |
 | Two vanilla item spawners ticking constantly | Scheduled spawners with a nearby-player check and an entity cap |
 | Rules printed in a book, enforced by the honour system | Rules enforced by the server |
 | No way to undo a match | Byte-exact map restore between matches |
-| Scores in vanilla scoreboard objectives | Per-player sidebar, boss bar, persistent stats in SQLite |
+| Scores in vanilla scoreboard objectives | Per-player sidebar and persistent stats in SQLite |
 
 Gameplay is otherwise **faithful to the original**: same lobby, same pressure
 plates, same towers, same scoreboxes, same 10-point target, same anti-spawn-camp
@@ -114,13 +115,17 @@ swap when a template exists, or by replaying the journal when it does not.
 
 ## Requirements
 
-- Spigot or Paper **1.21+** (built against the 1.21.4 API)
-- **Java 21**
+- **Minecraft 1.7.10 through 1.21** — Bukkit, Spigot or Paper
+- **Java 8 or newer**
 - The map folder placed next to your main world — it must not *be* the main
   world, because `WORLD_SWAP` needs to unload it
 
-The map itself is from Minecraft 1.5. A modern server converts it on the fly;
-no manual conversion step is needed. Verified on Paper 1.21.4.
+One jar covers the whole range. See [Version support](#version-support) for how
+that works and what is actually verified.
+
+The map itself is from Minecraft 1.5. A 1.7.10 server reads it natively; a
+modern server converts it on load. Either way there is no manual conversion
+step.
 
 ---
 
@@ -206,8 +211,8 @@ reset:
   fallback-world: ""       # empty = first loaded world that is not the arena
 ```
 
-`messages.yml` is [MiniMessage](https://docs.advntr.dev/minimessage/format.html)
-formatted and reloadable at runtime.
+`messages.yml` uses legacy `&` colour codes (so it renders the same on 1.7.10
+and 1.21) and is reloadable at runtime with `/towers reload`.
 
 ---
 
@@ -237,13 +242,77 @@ Extracted from the world files, in case you want to edit the map or the config.
 ## Building
 
 ```bash
-./gradlew build
-# -> build/libs/the-towers-<version>.jar
+./gradlew build          # -> build/libs/the-towers-<version>.jar
+./gradlew checkAll       # tests + the cross-version API check
 ```
 
-The Gradle toolchain pulls Java 21 automatically. Dependencies are shaded and
-relocated; SQLite natives are trimmed to the platforms a server actually runs
-on.
+The Gradle toolchain pulls Java 21 to *build* with; the output targets Java 8.
+Dependencies are shaded and relocated, and the SQLite natives are trimmed to
+the platforms a server actually runs on.
+
+One wrinkle: the Bukkit 1.7.10 API is no longer served by the official
+repositories, and the surviving mirror's POM points at a parent that was never
+published. The build therefore fetches that one jar as a bare artifact with no
+metadata, which is all a `compileOnly` dependency needs. If you would rather
+build it yourself, `mavenLocal()` is checked first, so a
+`BuildTools.jar --rev 1.7.10` install takes precedence.
+
+---
+
+## Version support
+
+Minecraft 1.13 — the "flattening" — replaced numeric block ids with block
+states, and there is no single Bukkit API that spans it. So the plugin is split
+into modules, and the version-specific parts live behind one interface:
+
+```
+platform-api       what the two eras disagree on: blocks, items, players,
+                   sidebar lines, chunk holds, titles and boss bars
+core               all of the gameplay. Compiled against the OLDEST API
+platform-legacy    1.7.10 - 1.12.2   numeric ids, no spectator mode
+platform-modern    1.13+             BlockData, boss bars, titles
+plugin             detects the server version, picks one, shades the jar
+```
+
+Compiling `core` against the 1.7.10 API is the enforcement mechanism: a call
+that only exists on modern servers simply will not compile there. The two
+platform implementations are only *loaded* once one is chosen, so the modern
+one referencing classes a 1.7.10 server has never heard of is harmless.
+
+What the eras actually need differently:
+
+| | 1.7.10 – 1.12 | 1.13+ |
+| --- | --- | --- |
+| Block state | numeric id + data nibble | `BlockData` |
+| Observers | invisibility + flight, as the original map did | `GameMode.SPECTATOR` |
+| Sidebar rows | 16 chars, split across team prefix/suffix | the entry holds the line |
+| Countdown / progress | chat | title + boss bar |
+| Keeping chunks loaded | `chunk.load()` | plugin chunk tickets |
+| Piston retract blocks | derived from `getRetractLocation()` | `event.getBlocks()` |
+| Item pickup event | `PlayerPickupItemEvent` | `EntityPickupItemEvent` |
+
+`config.yml` is written with modern names (`SPAWNER`, `PISTON`, `RESISTANCE`)
+and an alias table maps them to their pre-flattening spellings, so one config
+file works on both sides.
+
+### What is verified
+
+- **Both directions, at build time.** `./gradlew verifyApiCompatibility` pulls
+  every `org.bukkit` type, method and field out of the compiled
+  version-agnostic modules and checks each one against *both* the real 1.7.10
+  API and the 1.21.4 API, following supertypes. The compiler catches
+  "too new"; this catches "removed since". It runs in CI.
+- **End to end on Paper 1.21.4**, against the original map folder: the world
+  loads and converts, 37 supply containers are captured, and a block placed
+  mid-match is gone again after the reset.
+- **Unit tests** for the pieces where a silent bug would corrupt a restore:
+  block-position packing, region-file maths, the legacy 16-character sidebar
+  split and the legacy block serialisation round trip.
+- **Not** runtime-tested on a real 1.7.10 server. Spigot stopped publishing
+  1.7.10 build metadata, so BuildTools can no longer produce one and no public
+  mirror serves a server jar. The 1.7.10 support rests on compiling against
+  the genuine 1.7.10 API plus the symbol check above. If you run it on 1.7.10,
+  I would like to hear how it goes.
 
 ---
 
@@ -251,25 +320,32 @@ on.
 
 ```
 dev.iscle.thetowers
-├── TheTowersPlugin        entry point; wires the graph, nothing else
-├── di/TowersGraph         Metro dependency graph, validated at compile time
-├── config/                typed, immutable snapshot of config.yml
-├── model/                 Cuboid, GameTeam, GameState, TowersPlayer, ...
-├── game/                  match state machine, teams, scoring, respawns
-├── arena/                 region lookups, item spawners
-│   └── reset/             the restore engine (both strategies)
-├── ui/                    MiniMessage, sidebar, boss bar
-├── listener/              every Bukkit hook, one file per concern
-├── command/               /towers
-├── storage/               SQLite, repositories
-└── util/                  scheduling, position packing, item helpers
+├── TheTowersPlugin           entry point; detects the platform, wires nothing else
+├── PlatformDetector          1.13 and up -> modern, below -> legacy
+├── platform/                 the version abstraction (platform-api module)
+├── bootstrap/TowersServices  the composition root: the whole object graph
+├── config/                   typed, immutable snapshot of config.yml
+├── model/                    Cuboid, GameTeam, GameState, TowersPlayer, ...
+├── game/                     match state machine, teams, scoring, respawns
+├── arena/                    region lookups, item spawners
+│   └── reset/                the restore engine (both strategies)
+├── ui/                       messages and the sidebar
+├── listener/                 every Bukkit hook, one file per concern
+├── command/                  /towers
+├── storage/                  SQLite, repositories
+└── util/                     scheduling, position packing
 ```
 
-Dependency injection is [Metro](https://github.com/ZacSweers/metro), a
-compile-time DI compiler plugin: the whole object graph is built and validated
-by the Kotlin compiler, so a missing or ambiguous binding is a build failure
-rather than a server crash on startup. There is no reflection and no runtime
-container.
+Dependency injection is a hand-written composition root
+(`bootstrap/TowersServices`) rather than a container: the graph is small and
+fixed, reading that one file *is* reading the dependency graph, and every
+compile-time DI framework worth using ships Java 11 bytecode that a 1.7.10
+server cannot load.
+
+For the same reason there is no Adventure and no MiniMessage — neither
+supports 1.7.10 — so all text is legacy `&`-code strings, which render
+identically on every supported version. SQLite is used directly rather than
+through a connection pool.
 
 Notes on the performance-sensitive parts:
 
