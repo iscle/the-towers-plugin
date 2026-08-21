@@ -26,16 +26,16 @@ jobs:
       - name: Build and verify
         run: ./gradlew build checkAll --no-daemon
 
-      - name: Upload legacy jar (1.7.10 - 1.12.2)
+      - name: Upload jar for Minecraft 1.7.10 - 1.12.2
         uses: actions/upload-artifact@v5
         with:
-          name: the-towers-legacy
-          path: build/libs/the-towers-legacy-*.jar
+          name: the-towers-mc1.7.10-1.12.2
+          path: build/libs/the-towers-*-mc1.7.10-1.12.2.jar
           if-no-files-found: error
 
-      - name: Upload modern jar (1.13+)
+      - name: Upload jar for Minecraft 1.13+
         uses: actions/upload-artifact@v5
         with:
-          name: the-towers-modern
-          path: build/libs/the-towers-modern-*.jar
+          name: the-towers-mc1.13-plus
+          path: build/libs/the-towers-*-mc1.13+.jar
           if-no-files-found: error

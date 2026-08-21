@@ -17,10 +17,12 @@ include("platform-api")
 // *oldest* supported API so that it physically cannot reach for something a
 // 1.7.10 server does not have.
 include("core")
-// One implementation of platform-api per Minecraft era.
-include("platform-legacy")
-include("platform-modern")
+// One implementation of platform-api per Minecraft era. Named after the
+// version each one starts at: mc1_7 covers 1.7.10 - 1.12.2, mc1_13 covers
+// 1.13 and everything after it.
+include("platform-mc1_7")
+include("platform-mc1_13")
 // One shaded jar per era. Each contains exactly one platform, so there is no
 // runtime branching and no dead code in either.
-include("plugin-legacy")
-include("plugin-modern")
+include("plugin-mc1_7")
+include("plugin-mc1_13")

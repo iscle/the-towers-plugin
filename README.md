@@ -124,8 +124,8 @@ Two builds cover that range - pick the one for your server:
 
 | Jar | Minecraft |
 | --- | --- |
-| `the-towers-legacy-<version>.jar` | 1.7.10 – 1.12.2 |
-| `the-towers-modern-<version>.jar` | 1.13 and newer |
+| `the-towers-<version>-mc1.7.10-1.12.2.jar` | 1.7.10 – 1.12.2 |
+| `the-towers-<version>-mc1.13+.jar` | 1.13 and newer |
 
 Install the wrong one and it says so in one line and disables itself, rather
 than half-starting and failing later. See [Version support](#version-support)
@@ -139,10 +139,10 @@ step.
 
 ## Installation
 
-1. Drop the jar for your server version into `plugins/` — `the-towers-legacy`
-   for 1.7.10 – 1.12.2, `the-towers-modern` for 1.13 and newer. Both use the
-   same plugin name and `plugins/TheTowers` data folder, so config, stats and
-   the pristine template carry across if you ever upgrade the server.
+1. Drop the jar whose name matches your server version into `plugins/`. Both
+   use the same plugin name and `plugins/TheTowers` data folder, so config,
+   stats and the pristine template carry across if you ever upgrade the
+   server.
 2. Put the map folder in the server directory, next to your main world. The
    folder name must match `world:` in the config (default `The Towers`).
 3. Start the server. The plugin loads the world itself — no Multiverse
@@ -253,7 +253,7 @@ Extracted from the world files, in case you want to edit the map or the config.
 ## Building
 
 ```bash
-./gradlew build          # -> build/libs/the-towers-{legacy,modern}-<version>.jar
+./gradlew build          # -> build/libs/the-towers-<version>-mc*.jar
 ./gradlew checkAll       # tests + the per-jar API verification
 ```
 
@@ -282,12 +282,16 @@ platform-api       what the two eras disagree on: blocks, items, players,
                    sidebar lines, chunk holds, titles and boss bars
 core               all of the gameplay, plus config.yml and messages.yml.
                    Compiled against the OLDEST API
-platform-legacy    1.7.10 - 1.12.2   numeric ids, no spectator mode
-platform-modern    1.13+             BlockData, boss bars, titles
+platform-mc1_7     1.7.10 - 1.12.2   numeric ids, no spectator mode
+platform-mc1_13    1.13+             BlockData, boss bars, titles
 
-plugin-legacy      -> the-towers-legacy-<version>.jar
-plugin-modern      -> the-towers-modern-<version>.jar
+plugin-mc1_7       -> the-towers-<version>-mc1.7.10-1.12.2.jar
+plugin-mc1_13      -> the-towers-<version>-mc1.13+.jar
 ```
+
+Modules, packages and classes are all named after the Minecraft version the era
+starts at — `Mc1_7BlockAdapter`, `Mc1_13SidebarAdapter` — so going from "which
+server am I on" to "which code runs" needs no legend.
 
 Compiling `core` against the 1.7.10 API is the enforcement mechanism: a call
 that only exists on modern servers simply will not compile there.
@@ -298,13 +302,14 @@ code it will never run. Each one checks the server version on enable purely so
 that installing the wrong jar fails loudly and immediately:
 
 ```
-[TheTowers] This is the 7.x-12.x build of The Towers, but this server is
-            Minecraft 1.21. Install the-towers-modern instead.
+[TheTowers] This jar is the Minecraft 1.7.10 - 1.12.2 build of The Towers, but
+            this server is Minecraft 1.21. Install
+            the-towers-<version>-mc1.13+.jar instead.
 ```
 
 What the eras actually need differently:
 
-| | 1.7.10 – 1.12 | 1.13+ |
+| | 1.7.10 – 1.12.2 | 1.13+ |
 | --- | --- | --- |
 | Block state | numeric id + data nibble | `BlockData` |
 | Observers | invisibility + flight, as the original map did | `GameMode.SPECTATOR` |
@@ -328,12 +333,12 @@ file works on both sides.
 - **End to end on Paper 1.21.4**, against the original map folder: the world
   loads and converts, 37 supply containers are captured, and a block placed
   mid-match is gone again after the reset.
-- **The wrong-jar guard**, by dropping the legacy jar on Paper 1.21.4 and
+- **The wrong-jar guard**, by dropping the 1.7.10 jar on Paper 1.21.4 and
   confirming it refuses to enable with the message above.
 - **Unit tests** for the pieces where a silent bug would corrupt a restore:
   block-position packing, region-file maths, the material/potion alias table,
-  the legacy 16-character sidebar split and the legacy block serialisation
-  round trip.
+  and — for 1.7.10 specifically — the 16-character sidebar split and the
+  numeric block-id serialisation round trip.
 - **Not** runtime-tested on a real 1.7.10 server. Spigot stopped publishing
   1.7.10 build metadata, so BuildTools can no longer produce one and no public
   mirror serves a server jar. The 1.7.10 support rests on compiling against
@@ -346,8 +351,8 @@ file works on both sides.
 
 ```
 dev.iscle.thetowers
-├── TheTowersLegacyPlugin     entry point of the legacy jar: supplies LegacyPlatform
-├── TheTowersModernPlugin     entry point of the modern jar: supplies ModernPlatform
+├── mc1_7/TheTowersPlugin     entry point of the 1.7.10 jar: supplies Mc1_7Platform
+├── mc1_13/TheTowersPlugin    entry point of the 1.13+ jar: supplies Mc1_13Platform
 ├── platform/                 the version abstraction (platform-api module)
 ├── bootstrap/
 │   ├── TowersPluginBase      shared plugin lifecycle, one platform injected

@@ -1,4 +1,4 @@
 dependencies {
-    compileOnly(rootProject.extra["legacyApi"] as String)
+    compileOnly(rootProject.extra["mc1_7Api"] as String)
     implementation(kotlin("stdlib"))
 }

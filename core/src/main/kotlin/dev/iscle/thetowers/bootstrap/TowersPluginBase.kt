@@ -36,7 +36,10 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
      */
     protected abstract val supportedVersions: IntRange
 
-    /** Name of the jar to use instead, mentioned when the check fails. */
+    /** How that range reads to a human, e.g. "1.7.10 - 1.12.2". */
+    protected abstract val supportedVersionsLabel: String
+
+    /** File name of the jar to use instead, mentioned when the check fails. */
     protected abstract val otherVariant: String
 
     final override fun onEnable() {
@@ -102,7 +105,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         }
         if (minor in supportedVersions) return true
         logger.severe(
-            "This is the ${supportedVersions.first}.x-${supportedVersions.last}.x build of The Towers, " +
+            "This jar is the Minecraft $supportedVersionsLabel build of The Towers, " +
                 "but this server is Minecraft 1.$minor. Install $otherVariant instead.",
         )
         return false

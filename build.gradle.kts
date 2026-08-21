@@ -18,10 +18,13 @@ plugins {
 //
 //    platform-api      contracts, compiled against the oldest API
 //    core              gameplay + resources, compiled against the oldest API
-//    platform-legacy   1.7.10 - 1.12.2  (numeric ids, no spectator mode)
-//    platform-modern   1.13+            (BlockData, boss bars, titles)
-//    plugin-legacy     -> the-towers-legacy-<version>.jar
-//    plugin-modern     -> the-towers-modern-<version>.jar
+//    platform-mc1_7    1.7.10 - 1.12.2  (numeric ids, no spectator mode)
+//    platform-mc1_13   1.13+            (BlockData, boss bars, titles)
+//    plugin-mc1_7      -> the-towers-<version>-mc1.7.10-1.12.2.jar
+//    plugin-mc1_13     -> the-towers-<version>-mc1.13+.jar
+//
+//  Modules are named after the Minecraft version each era starts at, so the
+//  mapping from "which server am I on" to "which module" needs no legend.
 //
 //  Compiling core against the oldest API is the enforcement mechanism: a
 //  modern-only call simply will not compile there.
@@ -32,11 +35,35 @@ val pluginVersion = "2.0.0"
 group = "dev.iscle"
 version = pluginVersion
 
-val legacyApi = "org.spigotmc:spigot-api:1.7.10-R0.1-SNAPSHOT"
-val modernApi = "org.spigotmc:spigot-api:1.21.4-R0.1-SNAPSHOT"
+/** Oldest supported API. Everything shared is compiled against this. */
+val mc1_7Api = "org.spigotmc:spigot-api:1.7.10-R0.1-SNAPSHOT"
 
-extra["legacyApi"] = legacyApi
-extra["modernApi"] = modernApi
+/** Newest supported API, used only by the 1.13+ platform. */
+val mc1_13Api = "org.spigotmc:spigot-api:1.21.4-R0.1-SNAPSHOT"
+
+extra["mc1_7Api"] = mc1_7Api
+extra["mc1_13Api"] = mc1_13Api
+
+/**
+ * One shipping jar per era.
+ *
+ * @param project    the Gradle module that produces it
+ * @param jarSuffix  goes into the file name, so a download is self-describing
+ * @param api        the Bukkit API its contents are verified against
+ */
+data class Variant(
+    val project: String,
+    val jarSuffix: String,
+    val api: String,
+    val apiLabel: String,
+)
+
+val variants = listOf(
+    Variant(":plugin-mc1_7", "mc1.7.10-1.12.2", mc1_7Api, "Minecraft 1.7.10"),
+    Variant(":plugin-mc1_13", "mc1.13+", mc1_13Api, "Minecraft 1.21.4"),
+)
+
+fun jarNameFor(variant: Variant) = "the-towers-$pluginVersion-${variant.jarSuffix}.jar"
 
 /**
  * The 1.7.10 API is no longer served by the official repositories, and the
@@ -88,8 +115,12 @@ subprojects {
         }
 
         tasks.named<ShadowJar>("shadowJar") {
-            archiveClassifier.set("")
             destinationDirectory.set(rootProject.layout.buildDirectory.dir("libs"))
+            // e.g. the-towers-2.0.0-mc1.13+.jar
+            val variant = rootProject.extra["variants"]
+                .let { @Suppress("UNCHECKED_CAST") (it as List<Variant>) }
+                .single { it.project == this@subprojects.path }
+            archiveFileName.set(jarNameFor(variant))
 
             // sqlite-jdbc ships a native library for ~25 platform triples;
             // keep only the ones a Minecraft server realistically runs on.
@@ -134,6 +165,8 @@ subprojects {
 //  a modern server - and `core` ships in *both* jars, so every Bukkit symbol
 //  it references is checked against both APIs.
 // ---------------------------------------------------------------------------
+extra["variants"] = variants
+
 fun Configuration.asApiJar() {
     isTransitive = false
     attributes {
@@ -147,14 +180,15 @@ fun Configuration.asApiJar() {
     }
 }
 
-val legacyApiFiles: Configuration = configurations.create("legacyApiFiles") { asApiJar() }
-val modernApiFiles: Configuration = configurations.create("modernApiFiles") { asApiJar() }
-
 repositories { towersRepositories() }
 
-dependencies {
-    legacyApiFiles(legacyApi)
-    modernApiFiles(modernApi)
+/** One resolvable configuration per variant, holding just its API jar. */
+val apiJarConfigurations = variants.associate { variant ->
+    val configuration = configurations.create("apiJar_${variant.jarSuffix.replace(Regex("[^A-Za-z0-9]"), "_")}") {
+        asApiJar()
+    }
+    dependencies.add(configuration.name, variant.api)
+    variant.project to configuration
 }
 
 /**
@@ -168,26 +202,26 @@ dependencies {
 val verifyApiCompatibility = tasks.register("verifyApiCompatibility") {
     group = "verification"
     description = "Checks each shipped jar only uses Bukkit API that exists on the versions it targets."
-    dependsOn(":plugin-legacy:shadowJar", ":plugin-modern:shadowJar")
+    dependsOn(variants.map { "${it.project}:shadowJar" })
 
     doLast {
-        fun check(apiJar: File, label: String, pluginJar: File) {
+        val libs = rootProject.layout.buildDirectory.dir("libs").get().asFile
+        for (variant in variants) {
+            val pluginJar = File(libs, jarNameFor(variant))
             require(pluginJar.isFile) { "missing plugin jar: $pluginJar" }
+            val apiJar = apiJarConfigurations.getValue(variant.project).singleFile
             val result = providers.exec {
                 commandLine(
                     "python3", "tools/verify-api.py",
-                    apiJar.absolutePath, label, pluginJar.absolutePath,
+                    apiJar.absolutePath, variant.apiLabel, pluginJar.absolutePath,
                 )
                 isIgnoreExitValue = true
             }
             logger.lifecycle(result.standardOutput.asText.get().trim())
             if (result.result.get().exitValue != 0) {
-                throw GradleException("API compatibility check failed against $label")
+                throw GradleException("API compatibility check failed against ${variant.apiLabel}")
             }
         }
-        val libs = rootProject.layout.buildDirectory.dir("libs").get().asFile
-        check(legacyApiFiles.singleFile, "Minecraft 1.7.10", File(libs, "the-towers-legacy-$version.jar"))
-        check(modernApiFiles.singleFile, "Minecraft 1.21.4", File(libs, "the-towers-modern-$version.jar"))
     }
 }
 
@@ -196,4 +230,11 @@ tasks.register("checkAll") {
     description = "Runs every module's checks plus the cross-version API verification."
     dependsOn(subprojects.map { "${it.path}:check" })
     dependsOn(verifyApiCompatibility)
+}
+
+// The shipping jars land in the root build directory, which no subproject's
+// clean task owns.
+tasks.register<Delete>("clean") {
+    group = "build"
+    delete(rootProject.layout.buildDirectory)
 }
