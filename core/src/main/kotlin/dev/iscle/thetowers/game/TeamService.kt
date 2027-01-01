@@ -95,7 +95,7 @@ class TeamService(
         session.ready = false
         sidebar.updateNameTag(player)
         session.sidebarDirty = true
-        messages.broadcast("team.joined", "player" to player.name, "team" to team.coloredName)
+        messages.broadcast("team.joined", "player" to player.name, "team" to messages.teamName(team))
 
         when (context.state) {
             GameState.RUNNING -> onMidMatchJoin?.invoke(player, team)
@@ -112,14 +112,14 @@ class TeamService(
             return true
         }
         val team = session.team ?: return false
-        messages.broadcast("team.left", "player" to player.name, "team" to team.coloredName)
+        messages.broadcast("team.left", "player" to player.name, "team" to messages.teamName(team))
         sendToLobby(player)
         onReadyChanged?.invoke()
         return true
     }
 
     fun announceRejoin(player: Player, team: GameTeam) {
-        messages.broadcast("team.rejoined", "player" to player.name, "team" to team.coloredName)
+        messages.broadcast("team.rejoined", "player" to player.name, "team" to messages.teamName(team))
     }
 
     fun returnObserver(player: Player) {
@@ -176,7 +176,7 @@ class TeamService(
         if (session.ready == ready) return
         session.ready = ready
         val path = if (ready) "ready.marked" else "ready.unmarked"
-        messages.broadcast(path, "team" to team.coloredName)
+        messages.broadcast(path, "team" to messages.teamName(team))
         onReadyChanged?.invoke()
     }
 

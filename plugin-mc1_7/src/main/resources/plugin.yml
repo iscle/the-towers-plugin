@@ -72,5 +72,5 @@ permissions:
     description: Remove the map's old command blocks and redstone.
     default: false
   towers.reload:
-    description: Reload messages.yml.
+    description: Reload the messages.
     default: false

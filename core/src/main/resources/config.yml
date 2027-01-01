@@ -1,6 +1,10 @@
 # The default coordinates match the original map. Restart the server after
 # changing this file.
 
+# en or es. For another language, copy plugins/TheTowers/messages.yml to
+# messages_<language>.yml and translate it.
+language: en
+
 # The map's world folder. It can't be the server's main world.
 world: "The Towers"
 

@@ -72,7 +72,7 @@ class JournalRollbackStrategy(
             if (sinceProgress >= budget * 20) {
                 sinceProgress = 0
                 val percent = if (total == 0) 100 else index * 100 / total
-                callbacks.onProgress(percent, "Restoring blocks")
+                callbacks.onProgress(percent, "restoring")
             }
             if (index >= total) finish(total, startedAt, callbacks)
         }

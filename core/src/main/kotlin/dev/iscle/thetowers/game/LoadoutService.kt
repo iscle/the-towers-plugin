@@ -4,7 +4,7 @@ import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.platform.ItemAdapter
 import dev.iscle.thetowers.platform.PlayerAdapter
-import org.bukkit.ChatColor
+import dev.iscle.thetowers.ui.Messages
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -12,21 +12,14 @@ import org.bukkit.inventory.ItemStack
 
 class LoadoutService(
     private val config: TowersConfig,
+    private val messages: Messages,
     private val items: ItemAdapter,
     private val players: PlayerAdapter,
 ) {
-    private val ruleBookPages = listOf(
-        "§lThe Towers§r\n\nA remake of the classic 2013 map by Quijx, now driven by a plugin.",
-        "§lGoal§r\n\nScore ${config.match.targetPoints} points by jumping into the opponent's scorebox. " +
-            "The scorebox sits directly above the other team's spawn.",
-        "§lThe middle§r\n\nThree towers stand in the centre. One holds a beacon, one spawns " +
-            "XP bottles and one spawns iron. Chests around the platforms hold different loot.",
-        "§lRules§r\n\nYou can't:\n\n- change the other team's spawn\n" +
-            "- change the quartz around your own scorebox\n- break the other team's chests\n" +
-            "- wear the other team's armour\n- build on the observer deck",
-        "§lCredits§r\n\nMap by Quijx.\nThanks to nocxx, Felix757575, louisxp3, SethBling and " +
-            "everyone who playtested the original.",
-    )
+    /** Team gear is recognised by its lore, so this can't change when the messages are reloaded. */
+    private val teamMarkers = GameTeam.entries.associateWith {
+        messages.raw("armor.marker", "team" to messages.plainTeamName(it))
+    }
 
     fun applyLobby(player: Player) {
         player.gameMode = GameMode.ADVENTURE
@@ -48,32 +41,33 @@ class LoadoutService(
         players.applySpectator(player, others)
     }
 
-    fun ruleBook(): ItemStack = items.writtenBook("The Towers", "Quijx", ruleBookPages)
+    fun ruleBook(): ItemStack = items.writtenBook(
+        messages.raw("rule-book.title"),
+        "Quijx",
+        messages.list("rule-book.pages", "points" to config.match.targetPoints),
+    )
 
     private fun equipTeamArmor(player: Player, team: GameTeam) {
         val inventory = player.inventory
-        inventory.helmet = teamPiece(Material.LEATHER_HELMET, team, "Helmet")
-        inventory.chestplate = teamPiece(Material.LEATHER_CHESTPLATE, team, "Tunic")
+        inventory.helmet = teamPiece(Material.LEATHER_HELMET, team, "helmet")
+        inventory.chestplate = teamPiece(Material.LEATHER_CHESTPLATE, team, "chestplate")
         inventory.leggings = items.addProjectileProtection(
-            teamPiece(Material.LEATHER_LEGGINGS, team, "Trousers"),
+            teamPiece(Material.LEATHER_LEGGINGS, team, "leggings"),
             LEGGING_PROJECTILE_PROTECTION,
         )
-        inventory.boots = teamPiece(Material.LEATHER_BOOTS, team, "Boots")
+        inventory.boots = teamPiece(Material.LEATHER_BOOTS, team, "boots")
     }
 
     private fun teamPiece(material: Material, team: GameTeam, piece: String): ItemStack {
-        val name = "${team.chatColor}${team.displayName} ${ChatColor.GRAY}$piece"
+        val name = messages.raw("armor.$piece", "team" to "${team.chatColor}${messages.plainTeamName(team)}")
         val stack = items.dyedLeather(material, team.armorColor, name)
-        return items.addLore(stack, teamMarker(team))
+        return items.addLore(stack, teamMarkers.getValue(team))
     }
 
     fun teamOf(item: ItemStack?): GameTeam? {
         val lore = items.lore(item)
-        return GameTeam.entries.firstOrNull { teamMarker(it) in lore }
+        return GameTeam.entries.firstOrNull { teamMarkers[it] in lore }
     }
-
-    /** Team gear is tagged through its lore, which works on every version. */
-    private fun teamMarker(team: GameTeam): String = "${ChatColor.DARK_GRAY}${team.displayName} team gear"
 
     private companion object {
         const val LEGGING_PROJECTILE_PROTECTION = 2

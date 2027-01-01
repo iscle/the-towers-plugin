@@ -83,7 +83,7 @@ Each of these needs its own permission, such as `towers.start`:
 | `template [capture]` | Show or replace the clean copy of the map |
 | `baseline` | Save the current chest contents as the ones to restore |
 | `purge-legacy [confirm]` | Remove the map's old command blocks and redstone |
-| `reload` | Reload `messages.yml` |
+| `reload` | Reload the language and the messages |
 
 ## Permissions
 
@@ -104,8 +104,12 @@ For example, with LuckPerms: `/lp group helpers permission set towers.moderator`
 ## Configuration
 
 `config.yml` holds the match rules, reset options and map coordinates. Restart
-the server after changing it. `messages.yml` holds all the text and can be
-reloaded with `/towers reload`.
+the server after changing it.
+
+Set `language: es` to play in Spanish. The text is in `messages.yml` for English
+and `messages_es.yml` for Spanish. To apply a change to the language or the text,
+run `/towers reload`. For any other language, translate a copy of `messages.yml`
+and name it `messages_<language>.yml`.
 
 ### Map reset
 

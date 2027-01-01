@@ -12,7 +12,7 @@ plugins {
 // Minecraft 1.13 replaced numeric block ids, so there is one jar for each side of
 // that change. The shared code is compiled against the oldest API.
 
-val pluginVersion = "2.0.0"
+val pluginVersion = "2.1.0"
 
 group = "dev.iscle"
 version = pluginVersion

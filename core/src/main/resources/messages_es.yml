@@ -1,0 +1,189 @@
+# Usa & para los códigos de color, como &c para el rojo. El plugin rellena los
+# <nombres>.
+prefix: "&8[&9&lThe&r &c&lTowers&r&8] &7"
+
+general:
+  no-permission: "&cNo tienes permiso para hacer eso."
+  players-only: "&cSolo los jugadores pueden usar este comando."
+  unknown-subcommand: "&cEse comando no existe. Prueba con &f/towers help&c."
+  match-in-progress: "&cEspera a que acabe la partida y se restaure el mapa."
+  world-not-loaded: "&cEl mundo de The Towers no está cargado; el plugin está inactivo."
+  player-not-online: "&cEse jugador no está conectado."
+  unknown-team: "&cNo hay ningún equipo llamado <team>."
+  setteam-usage: "&cUso: /towers setteam <jugador> <rojo|azul|none>"
+  reloaded: "&aMensajes recargados."
+
+# También sirven para /towers join y setteam, además de red y blue.
+team-names:
+  red: "Rojo"
+  blue: "Azul"
+
+team:
+  joined: "<player> &7se ha unido al equipo <team>"
+  left: "<player> &7ha dejado el equipo <team>"
+  rejoined: "<player> &7ha vuelto al equipo <team>"
+  already-in: "&cYa estás en ese equipo."
+  cannot-switch-mid-match: "&cNo puedes cambiar de equipo durante una partida."
+  balance: "&cEso desequilibraría los equipos."
+
+observer:
+  joined: "&7Ahora eres &aobservador&7."
+  left: "&7Has dejado la plataforma de observadores."
+
+ready:
+  marked: "&7El equipo <team> &7está listo."
+  unmarked: "&7El equipo <team> &7ya no está listo."
+  need-players: "&cJugadores necesarios en cada equipo: <count>."
+
+countdown:
+  started: "&7La partida empieza en &e<seconds> &7segundos. &8(sal de la placa para cancelar)"
+  cancelled: "&cCuenta atrás cancelada."
+
+match:
+  started: "&a&l¡La partida ha empezado!"
+  scored: "<player> &7ha marcado un punto para el equipo <team>"
+  score-line: "&4Rojo &f<red_score> &8- &f<blue_score> &9Azul"
+  won: "&7¡El equipo <team> &7gana la partida!"
+  draw: "&7La partida ha terminado en empate."
+  already-running: "&cYa hay una partida en curso."
+  not-running: "&cNo hay ninguna partida en curso."
+  aborted: "&cUn administrador ha cancelado la partida."
+  killed: "<killer> &7ha matado a &r<victim>"
+  died: "<victim> &7ha muerto"
+  respawn-in: "&7Reaparecerás en &e<seconds>&7..."
+
+reset:
+  started: "&7Restaurando el mapa..."
+  finished: "&aMapa restaurado &7(<count> <unit> en <millis> ms)"
+  already-running: "&cEl mapa ya se está restaurando."
+  baseline-saved: "&aContenido de los cofres guardado &7(<count> cofres)"
+  failed: "&cNo se ha podido restaurar el mapa. Mira la consola del servidor."
+  units:
+    region-files: "archivos de región"
+    blocks: "bloques"
+  steps:
+    evacuating: "Evacuando a los jugadores"
+    unloading: "Descargando el mundo"
+    loading: "Cargando el mundo"
+    restoring: "Restaurando bloques"
+
+protection:
+  no-build-spawn: "&cNo puedes modificar la base del otro equipo."
+  no-build-scorebox: "&cNo puedes modificar tu propia zona de puntuación."
+  no-build-observer: "&cNo puedes construir cerca de la plataforma de observadores."
+  no-build-lobby: "&cNo puedes construir en el lobby."
+  no-break-chest: "&cNo puedes romper los cofres del otro equipo."
+  blacklisted: "&cEse bloque no está permitido aquí."
+  enemy-armor: "&cNo puedes ponerte la armadura del otro equipo."
+
+# Antes de la 1.13 se envían como mensajes de chat.
+bossbar:
+  countdown: "&eEmpieza en &f<seconds>s"
+  time-left: "&bTiempo restante &f<time>"
+  celebration: "&6El mapa se restaurará en breve..."
+  reset: "&6<detail> &f<percent>%"
+
+# Que sean cortos: antes de la 1.13 cada línea se corta a los 32 caracteres,
+# contando los códigos de color.
+sidebar:
+  title: "&b&lThe Towers"
+  divider: "&8&m                    "
+  red: "&4&lRojo &f<score>"
+  blue: "&9&lAzul &f<score>"
+  target: "&7Objetivo &f<points>"
+  team: "&7Equipo <value>"
+  team-lobby: "&7Lobby"
+  team-observer: "&aObservador"
+  points: "&7Puntos &f<points>"
+  kd: "&7B/M &f<kills>&8/&f<deaths>"
+
+titles:
+  match-start: "&bThe Towers"
+  match-start-subtitle: "&7Gana el primero que llegue a <points> puntos"
+
+stats:
+  header: "&7Estadísticas de &f<player>"
+  line: "&7<label>&8: &f<value>"
+  none: "&7Todavía no hay estadísticas."
+  labels:
+    matches: "Partidas"
+    wins: "Victorias"
+    points: "Puntos"
+    kills: "Bajas"
+    deaths: "Muertes"
+    kd: "B/M"
+
+top:
+  header: "&bMejores jugadores por puntos"
+  line: "&8<rank>. &f<player> &7- <points> puntos, <wins> victorias"
+
+status:
+  header: "&bThe Towers"
+  line: "&7<label>: &f<value>"
+  team: "<points> puntos, <players> jugadores"
+  not-loaded: "sin cargar"
+  labels:
+    state: "Estado"
+    world: "Mundo"
+    platform: "Plataforma"
+    reset: "Modo de restauración"
+    observers: "Observadores"
+    chests: "Cofres guardados"
+  states:
+    idle: "No disponible"
+    lobby: "Lobby"
+    countdown: "Cuenta atrás"
+    running: "Partida en curso"
+    ending: "Celebración"
+    resetting: "Restaurando el mapa"
+
+help:
+  header: "&bComandos de The Towers"
+  line: "&f/towers <command>"
+  commands:
+    help: "help &7- Muestra esta lista"
+    join: "join [rojo|azul] &7- Únete a un equipo, o al que tenga menos jugadores"
+    leave: "leave &7- Deja tu equipo, o el juego si estás en el lobby"
+    observe: "observe &7- Ve a la plataforma de observadores"
+    ready: "ready &7- Indica si estás listo o no"
+    status: "status &7- Muestra el estado de la partida y los puntos"
+    stats: "stats [jugador] &7- Muestra las estadísticas de un jugador"
+    top: "top &7- Muestra la clasificación por puntos"
+    start: "start &7- Empieza una partida ya"
+    stop: "stop &7- Cancela la partida y restaura el mapa"
+    reset: "reset &7- Restaura el mapa ya"
+    setteam: "setteam <jugador> <rojo|azul|none> &7- Cambia de equipo a un jugador"
+    template: "template [capture] &7- Muestra o reemplaza la copia limpia del mapa"
+    baseline: "baseline &7- Guarda el contenido actual de los cofres"
+    purge-legacy: "purge-legacy [confirm] &7- Quita los antiguos bloques de comandos del mapa"
+    reload: "reload &7- Recarga los mensajes"
+
+template:
+  present: "&7La copia limpia del mapa está en <path>. Reemplázala con &f/towers template capture&7, pero solo si nadie ha modificado el mapa."
+  missing: "&cNo hay ninguna copia limpia del mapa. &7Créala con &f/towers template capture&7, pero solo si nadie ha modificado el mapa."
+  capturing: "&7Guardando el mundo y copiando el mapa..."
+  captured: "&aCopia limpia del mapa guardada."
+  failed: "&cNo se ha podido copiar el mapa. Mira la consola del servidor."
+
+purge:
+  preview: "&7Se quitarían <blocks> bloques y <objectives> objetivos antiguos del marcador. Usa &f/towers purge-legacy confirm &7para hacerlo."
+  done: "&aSe han quitado <blocks> bloques y <objectives> objetivos antiguos del marcador."
+
+armor:
+  helmet: "&7Casco del equipo <team>"
+  chestplate: "&7Túnica del equipo <team>"
+  leggings: "&7Pantalones del equipo <team>"
+  boots: "&7Botas del equipo <team>"
+  # Indica de qué equipo es la armadura, así que no quites <team>. Para cambiarlo
+  # hay que reiniciar el servidor.
+  marker: "&8Equipo <team>"
+
+# En una página caben 14 líneas de unos 19 caracteres, y 256 caracteres en total.
+rule-book:
+  title: "The Towers"
+  pages:
+    - "&lThe Towers&r\n\nUna nueva versión del clásico mapa de 2013 de Quijx, ahora en forma de plugin."
+    - "&lObjetivo&r\n\nConsigue <points> puntos saltando a la zona de puntuación del rival, que está justo encima de la base del otro equipo."
+    - "&lEl centro&r\n\nHay tres torres en el centro. Una tiene un faro, otra genera botellas de experiencia y otra, hierro. Los cofres de las plataformas tienen objetos distintos."
+    - "&lReglas&r\n\nNo toques:\n- la base rival\n- los cofres rivales\n- el cuarzo de tu zona de puntuación\n- la plataforma de observadores\n\nNo uses armadura rival."
+    - "&lCréditos&r\n\nMapa de Quijx.\nGracias a nocxx, Felix757575, louisxp3, SethBling y a todos los que probaron el original."
