@@ -8,6 +8,8 @@ import dev.iscle.thetowers.game.PlayerRegistry
 import dev.iscle.thetowers.game.TeamService
 import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.platform.PlayerAdapter
+import dev.iscle.thetowers.ui.Messages
+import dev.iscle.thetowers.util.Permissions
 import dev.iscle.thetowers.util.giveOrDrop
 import org.bukkit.block.Block
 import org.bukkit.event.EventHandler
@@ -25,6 +27,7 @@ class PadListener(
     private val registry: PlayerRegistry,
     private val teams: TeamService,
     private val loadouts: LoadoutService,
+    private val messages: Messages,
     private val players: PlayerAdapter,
 ) : Listener {
     private val lastTrigger = HashMap<UUID, Long>()
@@ -57,11 +60,15 @@ class PadListener(
     private fun plateAction(player: Player, block: Block): (() -> Unit)? {
         val pads = config.pads
         for (team in GameTeam.entries) {
-            if (block.matches(pads.joinTeam.getValue(team))) return { teams.joinTeam(player, team) }
+            if (block.matches(pads.joinTeam.getValue(team))) {
+                return { if (messages.checkPermission(player, Permissions.PLAY)) teams.joinTeam(player, team) }
+            }
             if (block.matches(pads.leaveTeam.getValue(team))) return { teams.leaveTeam(player) }
         }
         return when {
-            block.matches(pads.joinObserver) -> ({ teams.joinObserver(player) })
+            block.matches(pads.joinObserver) -> ({
+                if (messages.checkPermission(player, Permissions.OBSERVE)) teams.joinObserver(player)
+            })
             block.matches(pads.leaveObserver) -> ({ teams.leaveObserver(player) })
             block.matches(pads.ruleBook) -> ({ player.giveOrDrop(loadouts.ruleBook()) })
             else -> null

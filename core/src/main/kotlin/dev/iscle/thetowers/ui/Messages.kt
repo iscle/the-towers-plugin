@@ -47,6 +47,13 @@ class Messages(private val plugin: Plugin) {
         sender.sendMessage(of(path, *placeholders))
     }
 
+    /** Tells the sender if they don't have [permission]. */
+    fun checkPermission(sender: CommandSender, permission: String): Boolean {
+        if (sender.hasPermission(permission)) return true
+        send(sender, "general.no-permission")
+        return false
+    }
+
     fun broadcast(path: String, vararg placeholders: Pair<String, Any?>) {
         val message = of(path, *placeholders)
         audience().forEach { it.sendMessage(message) }

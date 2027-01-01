@@ -15,10 +15,63 @@ commands:
 
 permissions:
   towers.play:
-    description: Allows joining and playing matches.
+    description: Join a team.
     default: true
+  towers.observe:
+    description: Go to the observer deck.
+    default: true
+
+  towers.moderator:
+    description: Run matches and look after players.
+    default: false
+    children:
+      towers.start: true
+      towers.stop: true
+      towers.reset: true
+      towers.setteam: true
+      towers.visit: true
   towers.admin:
-    description: Allows administrating matches and the map reset engine.
+    description: Everything.
     default: op
     children:
       towers.play: true
+      towers.observe: true
+      towers.moderator: true
+      towers.build: true
+      towers.template: true
+      towers.baseline: true
+      towers.purge-legacy: true
+      towers.reload: true
+
+  towers.start:
+    description: Start a match.
+    default: false
+  towers.stop:
+    description: Abort the match.
+    default: false
+  towers.reset:
+    description: Reset the map.
+    default: false
+  towers.setteam:
+    description: Move players between teams.
+    default: false
+  towers.visit:
+    description: Walk around the arena world without joining the game.
+    default: false
+  towers.build:
+    description: Edit the map between matches.
+    default: false
+    children:
+      towers.visit: true
+  towers.template:
+    description: Show or replace the clean copy of the map.
+    default: false
+  towers.baseline:
+    description: Save the chest contents to restore.
+    default: false
+  towers.purge-legacy:
+    description: Remove the map's old command blocks and redstone.
+    default: false
+  towers.reload:
+    description: Reload messages.yml.
+    default: false

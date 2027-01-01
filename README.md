@@ -72,7 +72,7 @@ The main command is `/towers`, or `/tt` for short.
 | `stats [player]` | Show a player's statistics |
 | `top` | Show the points leaderboard |
 
-These need the `towers.admin` permission:
+Each of these needs its own permission, such as `towers.start`:
 
 | Command | Description |
 | --- | --- |
@@ -84,6 +84,22 @@ These need the `towers.admin` permission:
 | `baseline` | Save the current chest contents as the ones to restore |
 | `purge-legacy [confirm]` | Remove the map's old command blocks and redstone |
 | `reload` | Reload `messages.yml` |
+
+## Permissions
+
+These work with LuckPerms or any other permissions plugin.
+
+| Permission | Allows | Default |
+| --- | --- | --- |
+| `towers.play` | Joining a team | everyone |
+| `towers.observe` | Going to the observer deck | everyone |
+| `towers.moderator` | `start`, `stop`, `reset`, `setteam` and `towers.visit` | nobody |
+| `towers.admin` | Everything | operators |
+| `towers.<command>` | One admin command, such as `towers.start` | nobody |
+| `towers.visit` | Walking around the arena without joining the game | nobody |
+| `towers.build` | Editing the map between matches, plus `towers.visit` | nobody |
+
+For example, with LuckPerms: `/lp group helpers permission set towers.moderator`.
 
 ## Configuration
 
