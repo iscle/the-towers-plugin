@@ -10,6 +10,7 @@ import dev.iscle.thetowers.model.GameState
 import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.platform.BlockAdapter
 import dev.iscle.thetowers.ui.Messages
+import dev.iscle.thetowers.util.Permissions
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.entity.Player
@@ -143,7 +144,7 @@ class BuildListener(
     private fun canBuild(player: Player, block: Block, placing: Boolean): Boolean {
         // Anything goes after a win, as long as the reset can undo it.
         if (context.state == GameState.ENDING) return true
-        if (player.hasPermission("towers.admin") && !context.isLive) return true
+        if (player.hasPermission(Permissions.BUILD) && !context.isLive) return true
         val team = registry.find(player)?.team
         if (!context.isLive || team == null) return false
 

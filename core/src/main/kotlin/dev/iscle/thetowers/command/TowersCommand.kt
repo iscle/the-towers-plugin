@@ -15,6 +15,7 @@ import dev.iscle.thetowers.model.GameState
 import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.storage.PlayerStatsRepository
 import dev.iscle.thetowers.ui.Messages
+import dev.iscle.thetowers.util.Permissions
 import dev.iscle.thetowers.util.Scheduler
 import org.bukkit.Bukkit
 import org.bukkit.ChatColor
@@ -49,27 +50,32 @@ class TowersCommand(
     }
 
     override fun onCommand(sender: CommandSender, command: Command, label: String, args: Array<out String>): Boolean {
-        val sub = args.firstOrNull()?.lowercase() ?: "help"
+        val name = args.firstOrNull()?.lowercase() ?: "help"
         val rest = args.drop(1)
-        when (sub) {
+        val sub = SUBCOMMANDS.find { name == it.name || name == it.alias } ?: run {
+            messages.send(sender, "general.unknown-subcommand")
+            return true
+        }
+        if (sub.permission != null && !messages.checkPermission(sender, sub.permission)) return true
+
+        when (sub.name) {
             "help" -> help(sender)
             "status" -> status(sender)
             "join" -> playerOnly(sender) { join(it, rest.firstOrNull()) }
             "leave" -> playerOnly(sender) { if (!teams.leaveTeam(it)) teams.sendHome(it) }
-            "observe", "spectate" -> playerOnly(sender) { teams.joinObserver(it) }
+            "observe" -> playerOnly(sender) { teams.joinObserver(it) }
             "ready" -> playerOnly(sender) { ready(it) }
             "stats" -> stats(sender, rest.firstOrNull())
             "top" -> top(sender)
 
-            "start" -> admin(sender) { start(sender) }
-            "stop", "abort" -> admin(sender) { game.abort() }
-            "reset" -> admin(sender) { reset(sender) }
-            "baseline" -> admin(sender) { baseline(sender) }
-            "template" -> admin(sender) { template(sender, rest) }
-            "purge-legacy" -> admin(sender) { purgeLegacy(sender, rest) }
-            "setteam" -> admin(sender) { setTeam(sender, rest) }
-            "reload" -> admin(sender) { reload(sender) }
-            else -> messages.send(sender, "general.unknown-subcommand")
+            "start" -> start(sender)
+            "stop" -> game.abort()
+            "reset" -> reset(sender)
+            "setteam" -> setTeam(sender, rest)
+            "template" -> template(sender, rest)
+            "baseline" -> baseline(sender)
+            "purge-legacy" -> purgeLegacy(sender, rest)
+            "reload" -> reload(sender)
         }
         return true
     }
@@ -238,27 +244,15 @@ class TowersCommand(
 
     private fun help(sender: CommandSender) {
         sender.sendMessage("${ChatColor.AQUA}The Towers commands")
-        PLAYER_HELP.forEach { sender.sendMessage(line(it.first, it.second)) }
-        if (sender.hasPermission("towers.admin")) {
-            sender.sendMessage("${ChatColor.AQUA}Admin")
-            ADMIN_HELP.forEach { sender.sendMessage(line(it.first, it.second)) }
+        for (sub in SUBCOMMANDS) {
+            if (!sub.allowedFor(sender)) continue
+            sender.sendMessage("${ChatColor.WHITE}/towers ${sub.usage}${ChatColor.GRAY} - ${sub.description}")
         }
     }
-
-    private fun line(usage: String, description: String): String =
-        "${ChatColor.WHITE}/towers $usage${ChatColor.GRAY} - $description"
 
     private inline fun playerOnly(sender: CommandSender, action: (Player) -> Unit) {
         val player = sender as? Player ?: run { messages.send(sender, "general.players-only"); return }
         action(player)
-    }
-
-    private inline fun admin(sender: CommandSender, action: () -> Unit) {
-        if (!sender.hasPermission("towers.admin")) {
-            messages.send(sender, "general.no-permission")
-            return
-        }
-        action()
     }
 
     override fun onTabComplete(
@@ -267,9 +261,11 @@ class TowersCommand(
         label: String,
         args: Array<out String>,
     ): List<String> {
-        val admin = sender.hasPermission("towers.admin")
+        if (args.size > 1 && SUBCOMMANDS.none { it.name.equals(args[0], true) && it.allowedFor(sender) }) {
+            return emptyList()
+        }
         return when (args.size) {
-            1 -> (PLAYER_SUBS + if (admin) ADMIN_SUBS else emptyList())
+            1 -> SUBCOMMANDS.filter { it.allowedFor(sender) }.map { it.name }
                 .filter { it.startsWith(args[0], ignoreCase = true) }
 
             2 -> when (args[0].lowercase()) {
@@ -290,30 +286,36 @@ class TowersCommand(
         }
     }
 
+    private class Subcommand(
+        val usage: String,
+        val description: String,
+        val permission: String? = null,
+        val alias: String? = null,
+    ) {
+        val name = usage.substringBefore(' ')
+
+        fun allowedFor(sender: CommandSender) = permission == null || sender.hasPermission(permission)
+    }
+
     private companion object {
-        val PLAYER_SUBS = listOf("help", "status", "join", "leave", "observe", "ready", "stats", "top")
-        val ADMIN_SUBS =
-            listOf("start", "stop", "reset", "baseline", "template", "purge-legacy", "setteam", "reload")
+        val SUBCOMMANDS = listOf(
+            Subcommand("help", "Show this list"),
+            Subcommand("join [red|blue]", "Join a team, or the smaller one", Permissions.PLAY),
+            Subcommand("leave", "Leave your team, or the game if you are in the lobby"),
+            Subcommand("observe", "Go to the observer deck", Permissions.OBSERVE, alias = "spectate"),
+            Subcommand("ready", "Toggle whether you are ready"),
+            Subcommand("status", "Show the match state and scores"),
+            Subcommand("stats [player]", "Show a player's statistics"),
+            Subcommand("top", "Show the points leaderboard"),
 
-        val PLAYER_HELP = listOf(
-            "join [red|blue]" to "Join a team (auto-balances when omitted)",
-            "leave" to "Leave your team, or the game if you are in the lobby",
-            "observe" to "Move to the observer deck",
-            "ready" to "Toggle your ready flag",
-            "status" to "Show the current match state",
-            "stats [player]" to "Show lifetime statistics",
-            "top" to "Show the points leaderboard",
-        )
-
-        val ADMIN_HELP = listOf(
-            "start" to "Force-start a match",
-            "stop" to "Abort the running match and reset",
-            "reset" to "Roll the map back now",
-            "baseline" to "Re-capture the pristine chest contents",
-            "template [capture]" to "Inspect or re-capture the pristine world template",
-            "purge-legacy [confirm]" to "Strip the original command-block machinery",
-            "setteam <player> <team>" to "Move a player to a team",
-            "reload" to "Reload messages.yml",
+            Subcommand("start", "Start a match now", "towers.start"),
+            Subcommand("stop", "Abort the match and reset the map", "towers.stop", alias = "abort"),
+            Subcommand("reset", "Reset the map now", "towers.reset"),
+            Subcommand("setteam <player> <red|blue|none>", "Move a player to a team", "towers.setteam"),
+            Subcommand("template [capture]", "Show or replace the clean copy of the map", "towers.template"),
+            Subcommand("baseline", "Save the current chest contents", "towers.baseline"),
+            Subcommand("purge-legacy [confirm]", "Remove the map's old command blocks", "towers.purge-legacy"),
+            Subcommand("reload", "Reload messages.yml", "towers.reload"),
         )
     }
 }

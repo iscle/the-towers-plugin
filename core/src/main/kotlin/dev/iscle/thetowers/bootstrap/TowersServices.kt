@@ -99,7 +99,7 @@ class TowersServices(
         scheduler, logger,
     )
 
-    private val padListener = PadListener(config, arena, registry, teams, loadouts, platform.players)
+    private val padListener = PadListener(config, arena, registry, teams, loadouts, messages, platform.players)
     private val protectionListener =
         ProtectionListener(context, registry, loadouts, messages, platform.players)
 

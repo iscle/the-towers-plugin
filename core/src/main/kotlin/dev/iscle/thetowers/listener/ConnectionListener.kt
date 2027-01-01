@@ -10,6 +10,7 @@ import dev.iscle.thetowers.game.SavedPlayers
 import dev.iscle.thetowers.game.TeamService
 import dev.iscle.thetowers.storage.PlayerStatsRepository
 import dev.iscle.thetowers.ui.SidebarService
+import dev.iscle.thetowers.util.Permissions
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -62,9 +63,9 @@ class ConnectionListener(
     private fun belongsInGame(player: Player): Boolean =
         config.lobby.joinOnLogin || savedPlayers.has(player) || isStrayVisitor(player)
 
-    /** Admins may walk around the map without joining. */
+    /** Staff may walk around the map without joining. */
     private fun isStrayVisitor(player: Player): Boolean =
-        player.world == arena.world && !player.hasPermission("towers.admin")
+        player.world == arena.world && !player.hasPermission(Permissions.VISIT)
 
     @EventHandler(priority = EventPriority.MONITOR)
     fun onWorldChange(event: PlayerChangedWorldEvent) {
