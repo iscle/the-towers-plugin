@@ -7,7 +7,5 @@ import org.bukkit.scoreboard.Team
 interface SidebarAdapter {
     fun setLine(scoreboard: Scoreboard, objective: Objective, score: Int, text: String)
 
-    fun clearLine(scoreboard: Scoreboard, objective: Objective, score: Int)
-
     fun hideNameTagsFromOthers(team: Team)
 }

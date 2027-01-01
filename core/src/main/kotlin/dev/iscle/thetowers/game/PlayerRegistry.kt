@@ -17,6 +17,12 @@ class PlayerRegistry {
 
     val all: Collection<TowersPlayer> get() = sessions.values
 
+    /** Everyone in the game, including the lobby and the observers. */
+    val players: List<Player> get() = sessions.values.mapNotNull(::bukkit)
+
+    /** Everyone who played in the current match, including those who disconnected. */
+    val participants: List<TowersPlayer> get() = rosters.values.flatten() + retained.values
+
     fun register(player: Player): TowersPlayer =
         sessions.getOrPut(player.uniqueId) { TowersPlayer(player.uniqueId, player.name) }
             .also { it.name = player.name }
@@ -38,10 +44,10 @@ class PlayerRegistry {
         return session
     }
 
+    fun clearRetained() = retained.clear()
+
     fun find(player: Player): TowersPlayer? = sessions[player.uniqueId]
     fun find(uuid: UUID): TowersPlayer? = sessions[uuid]
-
-    fun require(player: Player): TowersPlayer = register(player)
 
     fun bukkit(session: TowersPlayer): Player? = Bukkit.getPlayer(session.uuid)
 

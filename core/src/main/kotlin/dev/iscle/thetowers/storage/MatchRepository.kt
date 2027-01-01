@@ -24,10 +24,8 @@ class MatchRepository(private val database: Database) {
         }
         conn.prepareStatement(
             """
-            INSERT INTO match_participants (match_id, uuid, name, team, points, kills, deaths)
+            INSERT OR REPLACE INTO match_participants (match_id, uuid, name, team, points, kills, deaths)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(match_id, uuid) DO UPDATE SET
-                points = excluded.points, kills = excluded.kills, deaths = excluded.deaths
             """.trimIndent(),
         ).use { st ->
             for (p in result.participants) {

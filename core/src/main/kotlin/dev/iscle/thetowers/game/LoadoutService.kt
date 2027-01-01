@@ -21,9 +21,9 @@ class LoadoutService(
             "The scorebox sits directly above the other team's spawn.",
         "§lThe middle§r\n\nThree towers stand in the centre. One holds a beacon, one spawns " +
             "XP bottles and one spawns iron. Chests around the platforms hold different loot.",
-        "§lRules§r\n\nThe plugin enforces these for you:\n\n- No building inside either tower.\n" +
-            "- Supply chests cannot be broken.\n- No building near the observer deck.\n" +
-            "- You cannot wear the other team's armour.",
+        "§lRules§r\n\nYou can't:\n\n- change the other team's spawn\n" +
+            "- change the quartz around your own scorebox\n- break the other team's chests\n" +
+            "- wear the other team's armour\n- build on the observer deck",
         "§lCredits§r\n\nMap by Quijx.\nThanks to nocxx, Felix757575, louisxp3, SethBling and " +
             "everyone who playtested the original.",
     )

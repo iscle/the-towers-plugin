@@ -26,13 +26,13 @@ extra["mc1_13Api"] = mc1_13Api
 data class Variant(
     val project: String,
     val jarSuffix: String,
-    val api: String,
-    val apiLabel: String,
+    /** Minecraft versions to check the jar against. */
+    val minecraftVersions: List<String>,
 )
 
 val variants = listOf(
-    Variant(":plugin-mc1_7", "mc1.7.10-1.12.2", mc1_7Api, "Minecraft 1.7.10"),
-    Variant(":plugin-mc1_13", "mc1.13+", mc1_13Api, "Minecraft 1.21.4"),
+    Variant(":plugin-mc1_7", "mc1.7.10-1.12.2", listOf("1.7.10", "1.8.8", "1.12.2")),
+    Variant(":plugin-mc1_13", "mc1.13+", listOf("1.13.2", "1.16.5", "1.20.4", "1.21.1", "1.21.4", "1.21.11")),
 )
 
 fun jarNameFor(variant: Variant) = "the-towers-$pluginVersion-${variant.jarSuffix}.jar"
@@ -136,16 +136,20 @@ fun Configuration.asApiJar() {
 
 repositories { towersRepositories() }
 
-val apiJarConfigurations = variants.associate { variant ->
-    val configuration = configurations.create("apiJar_${variant.jarSuffix.replace(Regex("[^A-Za-z0-9]"), "_")}") {
-        asApiJar()
-    }
-    dependencies.add(configuration.name, variant.api)
-    variant.project to configuration
+val apiJars = variants.flatMap { it.minecraftVersions }.associateWith { version ->
+    val configuration = configurations.create("apiJar_${version.replace('.', '_')}") { asApiJar() }
+    dependencies.add(configuration.name, "org.spigotmc:spigot-api:$version-R0.1-SNAPSHOT")
+    configuration
 }
 
 // Compiling against the old API doesn't catch calls that were removed later, so
-// check each finished jar against the API it targets.
+// check each finished jar against a range of the versions it supports.
+val javap = project(":core").let { core ->
+    core.extensions.getByType<JavaToolchainService>()
+        .launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+        .map { it.metadata.installationPath.file("bin/javap").asFile.path }
+}
+
 val verifyApiCompatibility = tasks.register("verifyApiCompatibility") {
     group = "verification"
     description = "Checks each shipped jar only uses Bukkit API that exists on the versions it targets."
@@ -156,17 +160,21 @@ val verifyApiCompatibility = tasks.register("verifyApiCompatibility") {
         for (variant in variants) {
             val pluginJar = File(libs, jarNameFor(variant))
             require(pluginJar.isFile) { "missing plugin jar: $pluginJar" }
-            val apiJar = apiJarConfigurations.getValue(variant.project).singleFile
-            val result = providers.exec {
-                commandLine(
-                    "python3", "tools/verify-api.py",
-                    apiJar.absolutePath, variant.apiLabel, pluginJar.absolutePath,
-                )
-                isIgnoreExitValue = true
-            }
-            logger.lifecycle(result.standardOutput.asText.get().trim())
-            if (result.result.get().exitValue != 0) {
-                throw GradleException("API compatibility check failed against ${variant.apiLabel}")
+            for (version in variant.minecraftVersions) {
+                val result = providers.exec {
+                    commandLine(
+                        "python3", "tools/verify-api.py",
+                        apiJars.getValue(version).singleFile.path, "Minecraft $version", pluginJar.path,
+                    )
+                    environment("JAVAP", javap.get())
+                    isIgnoreExitValue = true
+                }
+                logger.lifecycle(result.standardOutput.asText.get().trim())
+                if (result.result.get().exitValue != 0) {
+                    throw GradleException(
+                        "API check failed against Minecraft $version\n" + result.standardError.asText.get(),
+                    )
+                }
             }
         }
     }

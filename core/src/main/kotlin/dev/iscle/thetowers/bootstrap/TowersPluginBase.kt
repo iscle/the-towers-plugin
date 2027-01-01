@@ -5,6 +5,7 @@ import dev.iscle.thetowers.config.ConfigLoader
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.platform.TowersPlatform
 import dev.iscle.thetowers.ui.Messages
+import dev.iscle.thetowers.util.minecraftRelease
 import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -74,15 +75,15 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
 
     private fun checkServerVersion(): Boolean {
         val raw = Bukkit.getBukkitVersion()
-        val minor = Regex("""^\d+\.(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
-        if (minor == null) {
+        val release = minecraftRelease(raw)
+        if (release == null) {
             logger.warning("Could not read the server version from '$raw'; continuing anyway")
             return true
         }
-        if (minor in supportedVersions) return true
+        if (release in supportedVersions) return true
         logger.severe(
             "This jar is the Minecraft $supportedVersionsLabel build of The Towers, " +
-                "but this server is Minecraft 1.$minor. Install $otherVariant instead.",
+                "but this server is Minecraft ${raw.substringBefore('-')}. Install $otherVariant instead.",
         )
         return false
     }
@@ -132,12 +133,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         val online = server.onlinePlayers
         if (online.isEmpty()) return
         logger.info("Adopting ${online.size} player(s) that were already online")
-        for (player in online) {
-            services.registry.register(player)
-            services.sidebar.attach(player)
-            services.teams.sendToLobby(player)
-            services.sidebar.updateNameTag(player)
-        }
+        online.forEach(services.connections::welcome)
     }
 
     private fun bootstrapWorldState(services: TowersServices, config: TowersConfig) {
@@ -154,20 +150,26 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
                     logger.info("No container baseline stored yet; capturing one now")
                     containers.captureBaseline()
                 }
-                if (config.legacy.autoPurgeOnEnable) services.legacyCleanup.purge(dryRun = false)
-
+                // Recover first, or the template would capture the damaged map.
                 if (crashed) {
-                    // Recover first, or the template would capture the damaged map.
-                    services.reset.recoverCrashedMatches()
-                    return@sync
-                }
-                if (!services.worldTemplate.exists) {
-                    logger.info("No pristine world template found; capturing one from the current map state.")
-                    logger.info("If the map is NOT pristine right now, restore it and run /towers template capture.")
-                    captureWorldTemplate { }
+                    services.reset.recoverCrashedMatches { prepareTemplate(services, config) }
+                } else {
+                    prepareTemplate(services, config)
                 }
             }
         }
+    }
+
+    private fun prepareTemplate(services: TowersServices, config: TowersConfig) {
+        val purged = config.legacy.autoPurgeOnEnable &&
+            services.legacyCleanup.purge(dryRun = false).blocksRemoved > 0
+        if (!services.worldTemplate.exists) {
+            logger.info("No pristine world template found; capturing one from the current map state.")
+            logger.info("If the map is NOT pristine right now, restore it and run /towers template capture.")
+        } else if (!purged) {
+            return
+        }
+        captureWorldTemplate { }
     }
 
     private fun registerCommands(services: TowersServices) {

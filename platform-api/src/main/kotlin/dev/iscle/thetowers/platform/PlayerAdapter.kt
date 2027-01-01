@@ -4,8 +4,6 @@ import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerInteractEvent
 
 interface PlayerAdapter {
-    fun maxHealth(player: Player): Double
-
     /** Spectator mode, or invisibility and flight where it doesn't exist. */
     fun applySpectator(player: Player, others: Collection<Player>)
 

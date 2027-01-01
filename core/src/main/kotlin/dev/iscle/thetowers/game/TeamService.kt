@@ -26,12 +26,40 @@ class TeamService(
     private val sidebar: SidebarService,
     private val messages: Messages,
     private val playerAdapter: PlayerAdapter,
+    private val savedPlayers: SavedPlayers,
 ) {
     var onReadyChanged: (() -> Unit)? = null
     var onMidMatchJoin: ((Player, GameTeam) -> Unit)? = null
 
+    /** Brings a player into the game, putting away what they were carrying. */
+    fun enter(player: Player): TowersPlayer {
+        registry.find(player)?.let { return it }
+        savedPlayers.save(player)
+        val session = registry.register(player)
+        sidebar.attach(player)
+        return session
+    }
+
+    /** Takes a player out of the game once they have left the arena world. */
+    fun exit(player: Player) {
+        val session = registry.find(player) ?: return
+        if (session.observer) playerAdapter.clearSpectator(player, otherPlayers(player))
+        registry.unregister(player)
+        sidebar.detach(player)
+        savedPlayers.restore(player)
+        if (session.team != null) onReadyChanged?.invoke()
+    }
+
+    /** Sends a player back to where they joined from. Changing world then takes them out of the game. */
+    fun sendHome(player: Player) {
+        if (registry.find(player) == null || !arena.isReady) return
+        val origin = savedPlayers.origin(player)?.takeIf { it.world != arena.world }
+        val fallback = Bukkit.getWorlds().firstOrNull { it != arena.world }?.spawnLocation
+        player.teleport(origin ?: fallback ?: return)
+    }
+
     fun sendToLobby(player: Player) {
-        val session = registry.require(player)
+        val session = enter(player)
         if (session.observer) playerAdapter.clearSpectator(player, otherPlayers(player))
         registry.setTeam(session, null)
         session.ready = false
@@ -42,25 +70,27 @@ class TeamService(
     }
 
     fun joinTeam(player: Player, requested: GameTeam?): Boolean {
-        val session = registry.require(player)
         if (!context.state.acceptsJoins) {
             messages.send(player, "match.not-running")
             return false
         }
-        if (context.state == GameState.RUNNING && session.playing) {
+        val current = registry.find(player)?.team
+        if (context.state == GameState.RUNNING && current != null) {
             messages.send(player, "team.cannot-switch-mid-match")
             return false
         }
         val team = requested ?: registry.smallestTeam()
-        if (session.team == team) {
+        if (current == team) {
             messages.send(player, "team.already-in")
             return false
         }
-        if (!isBalanced(team, session)) {
+        if (!isBalanced(team, current)) {
             messages.send(player, "team.balance")
             return false
         }
 
+        val session = enter(player)
+        if (session.observer) playerAdapter.clearSpectator(player, otherPlayers(player))
         registry.setTeam(session, team)
         session.ready = false
         sidebar.updateNameTag(player)
@@ -97,8 +127,15 @@ class TeamService(
         if (session.observer) enterObserverDeck(player)
     }
 
+    /** Makes an observer visible again for the celebration. */
+    fun revealObserver(player: Player) = playerAdapter.clearSpectator(player, otherPlayers(player))
+
     fun joinObserver(player: Player) {
-        val session = registry.require(player)
+        if (!arena.isReady) {
+            messages.send(player, "general.world-not-loaded")
+            return
+        }
+        val session = enter(player)
         if (session.team != null) leaveTeam(player)
         registry.setObserver(session)
         session.ready = false
@@ -122,13 +159,13 @@ class TeamService(
         Bukkit.getOnlinePlayers().filter { it.uniqueId != player.uniqueId }
 
     private fun enterLobby(player: Player, destination: Location) {
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
+        player.fullReset(GameMode.ADVENTURE)
         player.teleport(destination)
         loadouts.applyLobby(player)
     }
 
     private fun enterObserverDeck(player: Player) {
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
+        player.fullReset(GameMode.ADVENTURE)
         player.teleport(arena.observerSpawn)
         loadouts.applyObserver(player, otherPlayers(player))
     }
@@ -176,8 +213,7 @@ class TeamService(
     }
 
     /** Rejects joins that would put a team more than one player ahead. */
-    private fun isBalanced(target: GameTeam, session: TowersPlayer): Boolean {
-        val current = session.team
+    private fun isBalanced(target: GameTeam, current: GameTeam?): Boolean {
         val targetSize = registry.size(target) + 1
         val otherSize = registry.size(target.opposite) - (if (current == target.opposite) 1 else 0)
         return abs(targetSize - otherSize) <= 1 || targetSize <= otherSize

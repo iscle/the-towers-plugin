@@ -3,7 +3,6 @@ package dev.iscle.thetowers.game
 import dev.iscle.thetowers.arena.ArenaService
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.model.GameTeam
-import dev.iscle.thetowers.platform.PlayerAdapter
 import dev.iscle.thetowers.ui.Messages
 import dev.iscle.thetowers.util.Scheduler
 import dev.iscle.thetowers.util.applyEffects
@@ -21,7 +20,6 @@ class RespawnService(
     private val arena: ArenaService,
     private val loadouts: LoadoutService,
     private val messages: Messages,
-    private val playerAdapter: PlayerAdapter,
     private val scheduler: Scheduler,
 ) {
     private val pending = HashMap<UUID, BukkitTask>()
@@ -51,14 +49,15 @@ class RespawnService(
         if (delay > 0) messages.send(player, "match.respawn-in", "seconds" to delay)
         pending[player.uniqueId] = scheduler.syncLater(maxOf(delay, 0) * 20L + 1L) {
             pending.remove(player.uniqueId)
-            if (player.isOnline && context.isLive) deploy(player, team)
+            // They may have left the team while waiting.
+            if (player.isOnline && context.isLive && session.team == team) deploy(player, team)
         }
     }
 
     fun deploy(player: Player, team: GameTeam) {
         val session = registry.find(player) ?: return
         session.respawning = false
-        player.fullReset(GameMode.SURVIVAL, playerAdapter)
+        player.fullReset(GameMode.SURVIVAL)
         player.teleport(arena.towerSpawn(team))
         loadouts.applyCombat(player, team)
         player.applyEffects(config.respawn.effects)

@@ -19,12 +19,6 @@ class Mc1_7SidebarAdapter : SidebarAdapter {
         objective.getScore(entry).score = score
     }
 
-    override fun clearLine(scoreboard: Scoreboard, objective: Objective, score: Int) {
-        val entry = entryKey(score)
-        scoreboard.resetScores(entry)
-        scoreboard.getTeam(teamName(score))?.unregister()
-    }
-
     override fun hideNameTagsFromOthers(team: Team) = Unit
 
     /** An invisible name that is unique to the row. */

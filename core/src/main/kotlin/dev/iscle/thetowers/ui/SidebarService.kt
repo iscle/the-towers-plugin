@@ -23,7 +23,6 @@ class SidebarService(
 ) {
     private val boards = HashMap<UUID, Scoreboard>()
     private var lastSignature: String = ""
-    private var lastLineCount: Int = 0
 
     fun attach(player: Player) {
         val board = Bukkit.getScoreboardManager()?.newScoreboard ?: return
@@ -34,9 +33,8 @@ class SidebarService(
         boards[player.uniqueId] = board
 
         // A new scoreboard doesn't know who is on which team yet.
-        for (online in Bukkit.getOnlinePlayers()) {
-            val session = registry.find(online) ?: continue
-            board.getTeam(session.teamName())?.addEntry(online.name)
+        for (session in registry.all) {
+            board.getTeam(session.teamName())?.addEntry(session.name)
         }
         player.scoreboard = board
         render(player)
@@ -129,10 +127,6 @@ class SidebarService(
         lines.forEachIndexed { index, text ->
             adapter.setLine(board, objective, lines.size - index, text)
         }
-        for (stale in lines.size until lastLineCount) {
-            adapter.clearLine(board, objective, stale + 1)
-        }
-        lastLineCount = lines.size
     }
 
     private fun signature(state: GameState): String =

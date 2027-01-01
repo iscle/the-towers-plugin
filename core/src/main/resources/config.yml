@@ -13,7 +13,7 @@ match:
   countdown-seconds: 10
   # The leading team wins when time runs out. 0 means no limit.
   time-limit-seconds: 0
-  # World time at the start of a match.
+  # The time of day in the arena world, which never changes.
   time-of-day: 900
   # How long to wait after a win before resetting the map.
   celebration-seconds: 20
@@ -22,7 +22,8 @@ match:
   friendly-fire: false
   # Start the countdown once both teams are ready.
   auto-start: true
-  # Send players back to the lobby after a reset.
+  # Let the next match start by itself. If this is off, an admin has to use
+  # /towers start after every reset.
   auto-restart: true
 
 respawn:
@@ -41,13 +42,16 @@ lobby:
   food-item: BAKED_POTATO
   food-amount: 64
   give-rule-book: true
+  # Send everyone to the lobby when they log in. Turn this off if the server has
+  # other worlds, and players can use /towers join instead.
+  join-on-login: true
 
 arena:
   item-spawners:
     - { item: IRON_INGOT, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1138.5 }
     - { item: EXPERIENCE_BOTTLE, amount: 1, interval-seconds: 5, x: 0.5, y: 206.5, z: 1166.5 }
   # How long the spawned items last. 0 means the usual five minutes.
-  item-despawn-seconds: 0
+  item-despawn-seconds: 5
   # Players who fall below this height die.
   void-y: 150
 
@@ -79,14 +83,16 @@ reset:
   blocks-per-tick: 4000
   # Refill the chests.
   restore-containers: true
-  # Remove dropped items, arrows, TNT and so on.
+  # Remove mobs, dropped items, arrows, TNT and so on.
   clear-entities: true
   # Save block changes to the database so a crash can be undone.
   crash-safe-journal: true
 
 protection:
-  # Applies to both towers, including the scoreboxes.
+  # Players can't change the other team's spawn or the quartz around their own
+  # scorebox.
   protect-towers: true
+  # Players can't break the chests on the other team's side.
   protect-containers: true
   protect-observer-deck: true
   # Blocks and buckets that players can't place.
@@ -99,7 +105,6 @@ protection:
     - BARRIER
     - SPAWNER
     - LAVA_BUCKET
-    - WATER_BUCKET
     - END_PORTAL_FRAME
 
 database:
@@ -186,9 +191,9 @@ locations:
     BLUE: { x: -84.5, y: 192.0, z: 1152.5, yaw: -90.0, pitch: 0.0 }
 
 regions:
-  # Where players can build.
+  # The towers and supply platforms. Chests in here are refilled by a reset.
   arena:          { min: { x: -92, y: 178, z: 1128 }, max: { x: 92, y: 216, z: 1176 } }
-  # Includes the ready and respawn rooms.
+  # Includes the ready and respawn rooms. Nobody can build here.
   lobby:          { min: { x: -60, y: 50,  z: 975 },  max: { x: 60, y: 100, z: 1040 } }
   observer-deck:  { min: { x: -92, y: 146, z: 1068 }, max: { x: 92, y: 212, z: 1096 } }
   # The opposing team scores here.
@@ -199,10 +204,6 @@ regions:
   tower:
     RED:  { min: { x: 78,  y: 186, z: 1147 }, max: { x: 88,  y: 209, z: 1157 } }
     BLUE: { min: { x: -88, y: 186, z: 1147 }, max: { x: -78, y: 209, z: 1157 } }
-  # Players can't be hit by others inside their own spawn chamber.
-  spawn-chamber:
-    RED:  { min: { x: 82,  y: 191, z: 1150 }, max: { x: 86,  y: 197, z: 1154 } }
-    BLUE: { min: { x: -86, y: 191, z: 1150 }, max: { x: -82, y: 197, z: 1154 } }
 
 # The map's pressure plates.
 pads:

@@ -4,6 +4,7 @@ import org.bukkit.Bukkit
 import org.bukkit.ChatColor
 import org.bukkit.command.CommandSender
 import org.bukkit.configuration.file.YamlConfiguration
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.io.File
 import java.io.InputStreamReader
@@ -13,6 +14,9 @@ import java.nio.charset.StandardCharsets
 class Messages(private val plugin: Plugin) {
     private var config: YamlConfiguration = YamlConfiguration()
     private var prefix: String = ""
+
+    /** Who sees broadcasts. */
+    var audience: () -> Collection<Player> = { emptyList() }
 
     fun load() {
         val file = File(plugin.dataFolder, FILE_NAME)
@@ -45,7 +49,7 @@ class Messages(private val plugin: Plugin) {
 
     fun broadcast(path: String, vararg placeholders: Pair<String, Any?>) {
         val message = of(path, *placeholders)
-        Bukkit.getOnlinePlayers().forEach { it.sendMessage(message) }
+        audience().forEach { it.sendMessage(message) }
         Bukkit.getConsoleSender().sendMessage(message)
     }
 

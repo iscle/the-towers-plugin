@@ -36,24 +36,9 @@ class CombatListener(
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onDamageByEntity(event: EntityDamageByEntityEvent) {
-        val victim = event.entity as? Player ?: return
-        val attacker = event.damager.attacker() ?: return
-        val victimSession = registry.find(victim)
-        val attackerSession = registry.find(attacker)
-
-        if (victimSession?.observer == true || attackerSession?.observer == true) {
-            event.isCancelled = true
-            return
-        }
-        if (!config.match.friendlyFire &&
-            victimSession?.team != null &&
-            victimSession.team == attackerSession?.team
-        ) {
-            event.isCancelled = true
-            return
-        }
-        val team = victimSession?.team
-        if (team != null && arena.spawnChamber(team).contains(victim.location)) {
+        val victim = registry.find(event.entity as? Player ?: return) ?: return
+        val attacker = registry.find(event.damager.attacker() ?: return)
+        if (attacker?.playing != true || (!config.match.friendlyFire && victim.team == attacker.team)) {
             event.isCancelled = true
         }
     }

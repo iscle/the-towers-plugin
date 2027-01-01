@@ -23,17 +23,16 @@ class WorldListener(private val arena: ArenaService) : Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onCreatureSpawn(event: CreatureSpawnEvent) {
         if (event.location.world != arena.world) return
-        when (event.spawnReason) {
-            CreatureSpawnEvent.SpawnReason.CUSTOM,
-            CreatureSpawnEvent.SpawnReason.SPAWNER_EGG,
-            -> Unit
-
-            else -> event.isCancelled = true
-        }
+        // Mobs from spawn eggs and infested blocks are part of the map's loot.
+        if (event.spawnReason.name in WORLD_SPAWNS) event.isCancelled = true
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onPortalCreate(event: PortalCreateEvent) {
         if (event.world == arena.world) event.isCancelled = true
+    }
+
+    private companion object {
+        val WORLD_SPAWNS = setOf("NATURAL", "CHUNK_GEN", "PATROL", "RAID")
     }
 }

@@ -1,11 +1,13 @@
 package dev.iscle.thetowers.listener
 
 import dev.iscle.thetowers.arena.ArenaService
+import dev.iscle.thetowers.arena.reset.ContainerSnapshotService
 import dev.iscle.thetowers.arena.reset.MapResetCoordinator
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.game.MatchContext
 import dev.iscle.thetowers.game.PlayerRegistry
 import dev.iscle.thetowers.model.GameState
+import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.platform.BlockAdapter
 import dev.iscle.thetowers.ui.Messages
 import org.bukkit.block.Block
@@ -38,6 +40,7 @@ class BuildListener(
     private val arena: ArenaService,
     private val registry: PlayerRegistry,
     private val reset: MapResetCoordinator,
+    private val containers: ContainerSnapshotService,
     private val blocks: BlockAdapter,
     private val messages: Messages,
 ) : Listener {
@@ -68,7 +71,11 @@ class BuildListener(
             event.isCancelled = true
             return
         }
-        if (checkBuild(event, event.player, block, placing = true)) reset.record(block)
+        if (checkBuild(event, event.player, block, placing = true)) {
+            reset.record(block)
+            // Since 1.13 the water can also end up inside the clicked block.
+            reset.record(event.blockClicked)
+        }
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -117,7 +124,7 @@ class BuildListener(
     }
 
     private fun recordIfManaged(block: Block) {
-        if (context.isRecording && arena.isManaged(block)) reset.record(block)
+        if (context.isRecording && block.world == arena.world) reset.record(block)
     }
 
     /** Cancels the event if the player can't build there. Returns true if the change should be recorded. */
@@ -130,18 +137,23 @@ class BuildListener(
         return context.isRecording
     }
 
+    private fun isEnemyChest(block: Block, team: GameTeam): Boolean =
+        arena.sideAt(block.x) == team.opposite && containers.isSupplyChest(block)
+
     private fun canBuild(player: Player, block: Block, placing: Boolean): Boolean {
         // Anything goes after a win, as long as the reset can undo it.
-        if (context.state == GameState.ENDING) return arena.isManaged(block)
+        if (context.state == GameState.ENDING) return true
         if (player.hasPermission("towers.admin") && !context.isLive) return true
-        if (!context.isLive || registry.find(player)?.playing != true) return false
+        val team = registry.find(player)?.team
+        if (!context.isLive || team == null) return false
 
         val rules = config.protection
         val reason = when {
             rules.protectObserverDeck && arena.observerDeck.contains(block) -> "protection.no-build-observer"
-            !arena.arenaRegion.contains(block) -> "protection.no-build-outside"
-            rules.protectTowers && arena.towerOwnerAt(block.x, block.y, block.z) != null -> "protection.no-build-tower"
-            !placing && rules.protectContainers && blocks.isContainer(block.state) -> "protection.no-break-container"
+            arena.lobbyRegion.contains(block) -> "protection.no-build-lobby"
+            rules.protectTowers && arena.scoreboxWalls(team).contains(block) -> "protection.no-build-scorebox"
+            rules.protectTowers && arena.isInSpawn(team.opposite, block) -> "protection.no-build-spawn"
+            !placing && rules.protectContainers && isEnemyChest(block, team) -> "protection.no-break-chest"
             placing && block.type in rules.blacklistedBlocks -> "protection.blacklisted"
             else -> return true
         }

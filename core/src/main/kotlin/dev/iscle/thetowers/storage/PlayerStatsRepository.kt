@@ -1,6 +1,7 @@
 package dev.iscle.thetowers.storage
 
 import dev.iscle.thetowers.model.MatchResult
+import java.sql.Connection
 import java.sql.ResultSet
 import java.util.UUID
 
@@ -16,47 +17,42 @@ class PlayerStatsRepository(private val database: Database) {
         val kdr: Double get() = if (deaths == 0) kills.toDouble() else kills.toDouble() / deaths
     }
 
-    fun touch(uuid: UUID, name: String) = database.submit { conn ->
-        conn.prepareStatement(
-            """
-            INSERT INTO player_stats (uuid, name, last_seen) VALUES (?, ?, ?)
-            ON CONFLICT(uuid) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen
-            """.trimIndent(),
-        ).use { st ->
-            st.setString(1, uuid.toString())
-            st.setString(2, name)
-            st.setLong(3, System.currentTimeMillis())
-            st.executeUpdate()
-        }
+    fun touch(uuid: UUID, name: String) = database.submitTransaction { conn ->
+        conn.touch(uuid, name)
     }
 
     fun applyMatch(result: MatchResult) = database.submitTransaction { conn ->
         conn.prepareStatement(
             """
-            INSERT INTO player_stats (uuid, name, matches, wins, points, kills, deaths, last_seen)
-            VALUES (?, ?, 1, ?, ?, ?, ?, ?)
-            ON CONFLICT(uuid) DO UPDATE SET
-                name    = excluded.name,
-                matches = player_stats.matches + 1,
-                wins    = player_stats.wins + excluded.wins,
-                points  = player_stats.points + excluded.points,
-                kills   = player_stats.kills + excluded.kills,
-                deaths  = player_stats.deaths + excluded.deaths,
-                last_seen = excluded.last_seen
+            UPDATE player_stats SET matches = matches + 1, wins = wins + ?,
+                points = points + ?, kills = kills + ?, deaths = deaths + ?
+            WHERE uuid = ?
             """.trimIndent(),
         ).use { st ->
-            val now = System.currentTimeMillis()
             for (p in result.participants) {
-                st.setString(1, p.uuid.toString())
-                st.setString(2, p.name)
-                st.setInt(3, if (result.winner == p.team) 1 else 0)
-                st.setInt(4, p.points)
-                st.setInt(5, p.kills)
-                st.setInt(6, p.deaths)
-                st.setLong(7, now)
-                st.addBatch()
+                conn.touch(p.uuid, p.name)
+                st.setInt(1, if (result.winner == p.team) 1 else 0)
+                st.setInt(2, p.points)
+                st.setInt(3, p.kills)
+                st.setInt(4, p.deaths)
+                st.setString(5, p.uuid.toString())
+                st.executeUpdate()
             }
-            st.executeBatch()
+        }
+    }
+
+    // Not an upsert, because the SQLite bundled with 1.7.10 servers doesn't have them.
+    private fun Connection.touch(uuid: UUID, name: String) {
+        prepareStatement("INSERT OR IGNORE INTO player_stats (uuid, name) VALUES (?, ?)").use { st ->
+            st.setString(1, uuid.toString())
+            st.setString(2, name)
+            st.executeUpdate()
+        }
+        prepareStatement("UPDATE player_stats SET name = ?, last_seen = ? WHERE uuid = ?").use { st ->
+            st.setString(1, name)
+            st.setLong(2, System.currentTimeMillis())
+            st.setString(3, uuid.toString())
+            st.executeUpdate()
         }
     }
 

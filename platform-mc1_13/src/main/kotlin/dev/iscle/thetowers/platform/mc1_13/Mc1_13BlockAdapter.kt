@@ -8,7 +8,6 @@ import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.Container
-import org.bukkit.block.TileState
 import org.bukkit.block.data.BlockData
 import org.bukkit.event.block.BlockPistonRetractEvent
 import org.bukkit.inventory.Inventory
@@ -21,13 +20,18 @@ class Mc1_13BlockAdapter : BlockAdapter {
         override val hasTileEntity: Boolean get() = state != null
     }
 
+    // TileState was only added in 1.14.
+    private val tileState = runCatching { Class.forName("org.bukkit.block.TileState") }.getOrNull()
+
+    private fun isTile(state: BlockState) = state is Container || tileState?.isInstance(state) == true
+
     override fun snapshot(block: Block): BlockSnapshot {
         val state = block.state
-        return Snapshot(block.blockData, state.takeIf { it is TileState || it is Container })
+        return Snapshot(block.blockData, state.takeIf(::isTile))
     }
 
     override fun snapshotOf(state: BlockState): BlockSnapshot =
-        Snapshot(state.blockData, state.takeIf { it is TileState || it is Container })
+        Snapshot(state.blockData, state.takeIf(::isTile))
 
     override fun restore(world: World, x: Int, y: Int, z: Int, snapshot: BlockSnapshot) {
         val snap = snapshot as Snapshot

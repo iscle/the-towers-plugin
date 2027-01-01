@@ -57,7 +57,7 @@ class JournalRollbackStrategy(
         var index = 0
         var sinceProgress = 0
 
-        if (config.reset.clearEntities) ArenaCleanup.clearEntities(world, arena)
+        if (config.reset.clearEntities) ArenaCleanup.clearEntities(world)
 
         task = scheduler.syncTimer(1L, 1L) {
             val budget = config.reset.blocksPerTick
