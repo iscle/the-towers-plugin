@@ -6,14 +6,7 @@ import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerPickupItemEvent
 
-/**
- * Events that exist on 1.7.10 but not on modern servers.
- *
- * `PlayerPickupItemEvent` was replaced by `EntityPickupItemEvent` in 1.12, so
- * it can only be referenced from this module.
- */
 class Mc1_7Listeners(private val hooks: PlatformHooks) : Listener {
-
     @Suppress("DEPRECATION")
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onPickup(event: PlayerPickupItemEvent) {

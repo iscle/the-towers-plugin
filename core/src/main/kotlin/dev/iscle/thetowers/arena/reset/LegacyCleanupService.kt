@@ -8,18 +8,7 @@ import org.bukkit.Bukkit
 import org.bukkit.World
 import java.util.logging.Logger
 
-/**
- * Strips the original map's command-block machinery.
- *
- * The 2013 map ran ~120 command blocks off always-on redstone clocks that tick
- * every game tick whether anyone is playing or not. Once this plugin drives
- * the game that machinery is pure server load, so this service removes it from
- * the hidden control rooms declared in the config.
- *
- * Purely additive to gameplay: the pressure plates and buttons players
- * actually touch live above the control rooms and are never removed, so the
- * plugin still reads them.
- */
+/** Removes the original map's command blocks and redstone. */
 class LegacyCleanupService(
     private val config: TowersConfig,
     private val arena: ArenaService,
@@ -28,10 +17,6 @@ class LegacyCleanupService(
 ) {
     data class Report(val blocksRemoved: Int, val objectivesRemoved: Int, val dryRun: Boolean)
 
-    /**
-     * @param dryRun when true nothing is modified; the report only counts what
-     *               *would* be removed.
-     */
     fun purge(dryRun: Boolean): Report {
         val world = arena.world ?: return Report(0, 0, dryRun)
         var removed = 0
@@ -60,7 +45,6 @@ class LegacyCleanupService(
         return removed
     }
 
-    /** Drops the vanilla objectives/teams the command blocks left behind. */
     private fun purgeScoreboard(dryRun: Boolean): Int {
         val board = Bukkit.getScoreboardManager()?.mainScoreboard ?: return 0
         var removed = 0

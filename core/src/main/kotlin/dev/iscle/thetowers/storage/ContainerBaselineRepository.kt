@@ -1,16 +1,6 @@
 package dev.iscle.thetowers.storage
 
-
-
-/**
- * The pristine contents of every supply chest in the arena.
- *
- * Captured once (`/towers baseline`, or automatically on first enable) and
- * replayed after every match so looted chests come back exactly as the map
- * author left them.
- */
 class ContainerBaselineRepository(private val database: Database) {
-
     data class Entry(val packed: Long, val contents: ByteArray) {
         override fun equals(other: Any?): Boolean =
             this === other || (other is Entry && packed == other.packed && contents.contentEquals(other.contents))

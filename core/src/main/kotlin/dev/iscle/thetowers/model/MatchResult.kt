@@ -2,7 +2,6 @@ package dev.iscle.thetowers.model
 
 import java.util.UUID
 
-/** Immutable outcome of a finished match, handed to the storage layer. */
 data class MatchResult(
     val startedAt: Long,
     val endedAt: Long,

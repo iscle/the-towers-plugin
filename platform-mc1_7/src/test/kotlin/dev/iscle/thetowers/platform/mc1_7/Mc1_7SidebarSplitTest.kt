@@ -5,13 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Before 1.13 a sidebar row is a fake player name capped at 16 characters, so
- * longer lines are split across the row's team prefix and suffix. Both halves
- * must stay within the cap and no colour code may be cut in half.
- */
 class Mc1_7SidebarSplitTest {
-
     @Test
     fun `short lines are left alone`() {
         val (prefix, suffix) = splitSidebarLine("§7Points §f12")
@@ -29,7 +23,6 @@ class Mc1_7SidebarSplitTest {
 
     @Test
     fun `a colour code is never cut in half`() {
-        // The section sign lands exactly on the boundary here.
         val text = "0123456789ABCDE" + ChatColor.COLOR_CHAR + "cmore text"
         val (prefix, _) = splitSidebarLine(text)
         assertTrue(!prefix.endsWith(ChatColor.COLOR_CHAR), "prefix ended on a bare section sign")

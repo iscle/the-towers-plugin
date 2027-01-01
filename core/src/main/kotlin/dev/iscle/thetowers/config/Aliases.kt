@@ -3,19 +3,8 @@ package dev.iscle.thetowers.config
 import org.bukkit.Material
 import org.bukkit.potion.PotionEffectType
 
-/**
- * Cross-version name lookup for materials and potion effects.
- *
- * The 1.13 flattening renamed most block and item constants, and 1.20.5
- * renamed the potion effects. One `config.yml` has to work on both sides of
- * those splits, so every name is tried against a small alias table before the
- * plugin gives up on it.
- *
- * Names are listed modern-first because that is what the shipped config uses;
- * on an old server the second spelling is the one that resolves.
- */
+/** Finds materials and potion effects by their modern or legacy name. */
 object Aliases {
-
     private val MATERIALS: Map<String, List<String>> = mapOf(
         "SPAWNER" to listOf("MOB_SPAWNER"),
         "MOB_SPAWNER" to listOf("SPAWNER"),
@@ -38,12 +27,7 @@ object Aliases {
         "COBWEB" to listOf("WEB"),
     )
 
-    /**
-     * Materials that simply do not exist on one side of the split.
-     *
-     * Looking these up is not an error worth warning about - a 1.7.10 server
-     * has no barrier block, and that is fine.
-     */
+    // Missing on some versions, so not worth a warning.
     private val OPTIONAL = setOf(
         "BARRIER",
         "STRUCTURE_BLOCK",
@@ -57,7 +41,6 @@ object Aliases {
 
     fun isOptional(name: String): Boolean = name.uppercase() in OPTIONAL
 
-    /** Resolves a material by its own name or any known alias. */
     fun material(name: String): Material? {
         val key = name.trim().uppercase()
         Material.matchMaterial(key)?.let { return it }
@@ -83,7 +66,6 @@ object Aliases {
         "REGENERATION" to listOf("REGENERATION"),
     )
 
-    /** Resolves a potion effect by its own name or any known alias. */
     @Suppress("DEPRECATION")
     fun potionEffect(name: String): PotionEffectType? {
         val key = name.trim().uppercase()

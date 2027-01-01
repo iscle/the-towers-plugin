@@ -12,12 +12,7 @@ import org.bukkit.block.data.BlockData
 import org.bukkit.event.block.BlockPistonRetractEvent
 import org.bukkit.inventory.Inventory
 
-/**
- * Blocks on 1.13 and later, where a block is a [BlockData] instance and
- * `BlockData.getAsString()` round-trips exactly.
- */
 class Mc1_13BlockAdapter : BlockAdapter {
-
     private class Snapshot(
         val data: BlockData,
         val state: BlockState?,
@@ -37,7 +32,6 @@ class Mc1_13BlockAdapter : BlockAdapter {
         val snap = snapshot as Snapshot
         val state = snap.state
         if (state != null) {
-            // Restores block type *and* tile-entity payload in one shot.
             state.update(true, false)
             return
         }

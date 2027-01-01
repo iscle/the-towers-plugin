@@ -43,16 +43,7 @@ import org.bukkit.event.Listener
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
 
-/**
- * The composition root: every object the plugin needs, wired by constructor.
- *
- * Deliberately hand-written rather than a DI container. The graph is small and
- * fixed, a container would add reflection and a runtime dependency, and the
- * one framework worth using here ships Java 11 bytecode - which a 1.7.10
- * server cannot load.
- *
- * Reading this file top to bottom is the same as reading the dependency graph.
- */
+/** Creates and wires up every service. */
 class TowersServices(
     plugin: Plugin,
     val config: TowersConfig,
@@ -65,14 +56,12 @@ class TowersServices(
     val scheduler = Scheduler(plugin)
     val context = MatchContext()
 
-    // ------------------------------------------------------------- storage
     val database = Database(plugin.dataFolder, config.databaseFile, logger)
     private val matchRepository = MatchRepository(database)
     val statsRepository = PlayerStatsRepository(database)
     private val journalRepository = BlockJournalRepository(database)
     private val baselineRepository = ContainerBaselineRepository(database)
 
-    // --------------------------------------------------------------- arena
     val arena = ArenaService(config)
     val itemSpawners = ItemSpawnerService(config, arena, scheduler)
     private val journal = BlockJournal(platform.blocks, journalRepository, config.reset.crashSafeJournal)
@@ -89,7 +78,6 @@ class TowersServices(
     ).apply { platformName = platform.name }
     val legacyCleanup = LegacyCleanupService(config, arena, platform.blocks, logger)
 
-    // ---------------------------------------------------------------- game
     val registry = PlayerRegistry()
     private val scores = ScoreService(config)
     private val loadouts = LoadoutService(config, platform.items, platform.players)
@@ -106,7 +94,6 @@ class TowersServices(
         scheduler, logger,
     )
 
-    // ----------------------------------------------------------- listeners
     private val padListener = PadListener(config, arena, registry, teams, loadouts, platform.players)
     private val protectionListener =
         ProtectionListener(context, arena, registry, loadouts, messages, platform.players)
@@ -121,11 +108,6 @@ class TowersServices(
         WorldListener(arena),
     )
 
-    /**
-     * Bridges the platform's version-specific listeners back into the game.
-     *
-     * Platform modules never import game logic; they report through this.
-     */
     private val hooks = object : PlatformHooks {
         override fun onBlockWillChange(block: Block) {
             if (!context.isRecording) return

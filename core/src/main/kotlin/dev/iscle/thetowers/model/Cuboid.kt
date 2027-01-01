@@ -5,12 +5,6 @@ import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.entity.Entity
 
-/**
- * An axis-aligned, world-agnostic block region.
- *
- * Instances are immutable and cheap to test against, which matters because the
- * movement listener queries several of them for every player movement tick.
- */
 data class Cuboid(
     val minX: Int,
     val minY: Int,
@@ -27,7 +21,6 @@ data class Cuboid(
     val sizeY: Int get() = maxY - minY + 1
     val sizeZ: Int get() = maxZ - minZ + 1
 
-    /** Number of blocks in this region. */
     val volume: Long get() = sizeX.toLong() * sizeY.toLong() * sizeZ.toLong()
 
     fun contains(x: Int, y: Int, z: Int): Boolean =
@@ -45,7 +38,6 @@ data class Cuboid(
         maxX + amount, maxY + amount, maxZ + amount,
     )
 
-    /** Chunk coordinates (packed as `x shl 32 or z`) that this region overlaps. */
     fun chunkKeys(): LongArray {
         val cx0 = minX shr 4
         val cx1 = maxX shr 4
@@ -61,12 +53,6 @@ data class Cuboid(
         return out
     }
 
-    /**
-     * Clamps this region to the buildable height range of [world].
-     *
-     * `World.getMinHeight()` arrived with the 1.17 height change; before that
-     * the floor is always zero.
-     */
     fun clampToWorld(world: World): Cuboid = Cuboid(
         minX, minY.coerceAtLeast(0), minZ,
         maxX, maxY.coerceAtMost(world.maxHeight - 1), maxZ,

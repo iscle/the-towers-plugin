@@ -13,17 +13,7 @@ import org.bukkit.block.BlockState
 import org.bukkit.scheduler.BukkitTask
 import java.util.logging.Logger
 
-/**
- * Restores the map by replaying the [BlockJournal] in reverse.
- *
- * The cost is proportional to what players actually changed rather than to the
- * size of the map, and the server never pauses - work is spread across ticks
- * with a configurable budget.
- *
- * The trade-off is completeness. Bukkit has no catch-all "a block changed"
- * event, so this is only as exact as the set of events [BuildListener] hooks.
- * Use [WorldSwapStrategy] when an exact restore matters more than uptime.
- */
+/** Restores the map block by block from the [BlockJournal]. */
 class JournalRollbackStrategy(
     private val config: TowersConfig,
     private val arena: ArenaService,
@@ -35,7 +25,6 @@ class JournalRollbackStrategy(
     private val scheduler: Scheduler,
     private val logger: Logger,
 ) : ResetStrategy {
-
     override val id: String get() = "ROLLBACK"
 
     override val unit: String get() = "blocks"
@@ -87,7 +76,6 @@ class JournalRollbackStrategy(
         return true
     }
 
-    /** Restores one journal entry without triggering physics or block updates. */
     private fun restoreEntry(world: World, entry: BlockJournal.Entry) {
         val x = Positions.unpackX(entry.packed)
         val y = Positions.unpackY(entry.packed)
@@ -115,30 +103,15 @@ class JournalRollbackStrategy(
         task = null
         isRunning = false
     }
-    /** Match ids whose journal was never replayed. Blocking; call off-main. */
     fun unrolledMatches(): List<Long> = matchRepository.findUnrolledMatches()
 
-    /**
-     * Reads the journals of matches that were never rolled back, i.e. the
-     * server crashed or was killed mid-match.
-     *
-     * Blocking; must be called off the main thread. Pair it with
-     * [applyRecovery], which does the world-touching half.
-     */
+    /** Blocking, call off the main thread. */
     fun loadRecoveryData(): Map<Long, List<BlockJournalRepository.Entry>> {
         val open = matchRepository.findUnrolledMatches()
         if (open.isEmpty()) return emptyMap()
         return open.associateWith { journalRepository.load(it) }
     }
 
-    /**
-     * Applies a previously loaded recovery set. Main thread only.
-     *
-     * Paced across ticks with the same budget a normal rollback uses: a crash
-     * during a long match can leave hundreds of thousands of journal rows, and
-     * replaying them in one tick would trip the server watchdog and leave the
-     * map unrecovered on every subsequent boot.
-     */
     fun applyRecovery(recovery: Map<Long, List<BlockJournalRepository.Entry>>, onDone: (Int) -> Unit) {
         scheduler.requireSync()
         val world = arena.world ?: run {

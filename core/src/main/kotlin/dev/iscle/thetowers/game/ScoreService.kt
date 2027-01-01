@@ -3,9 +3,7 @@ package dev.iscle.thetowers.game
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.model.GameTeam
 
-/** Authoritative match score. */
 class ScoreService(private val config: TowersConfig) {
-
     private val points = HashMap<GameTeam, Int>(2)
 
     init {
@@ -18,7 +16,6 @@ class ScoreService(private val config: TowersConfig) {
 
     fun points(team: GameTeam): Int = points[team] ?: 0
 
-    /** Adds a point and returns the new total. */
     fun award(team: GameTeam): Int {
         val total = points(team) + 1
         points[team] = total
@@ -27,7 +24,6 @@ class ScoreService(private val config: TowersConfig) {
 
     fun hasWon(team: GameTeam): Boolean = points(team) >= config.match.targetPoints
 
-    /** Team currently ahead, or `null` if tied. */
     fun leader(): GameTeam? {
         val red = points(GameTeam.RED)
         val blue = points(GameTeam.BLUE)

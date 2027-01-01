@@ -10,14 +10,8 @@ import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import java.util.logging.Logger
 
-/**
- * Turns the raw `config.yml` into a [TowersConfig].
- *
- * Anything malformed is reported once with the offending path and then falls
- * back to the shipped default, so a typo can never take the whole plugin down.
- */
+/** Reads config.yml, falling back to defaults for anything invalid. */
 class ConfigLoader(private val logger: Logger) {
-
     fun load(config: FileConfiguration): TowersConfig {
         val locations = loadLocations(config.section("locations"))
         val regions = loadRegions(config.section("regions"))
@@ -38,8 +32,6 @@ class ConfigLoader(private val logger: Logger) {
             pads = pads,
         )
     }
-
-    // ---------------------------------------------------------------- sections
 
     private fun loadMatch(s: ConfigurationSection) = TowersConfig.Match(
         targetPoints = s.getInt("target-points", 10).coerceAtLeast(1),
@@ -170,8 +162,6 @@ class ConfigLoader(private val logger: Logger) {
         respawnFunnel = perTeam(s.section("respawn-funnel")) { blockPos(it) },
     )
 
-    // ------------------------------------------------------------------ atoms
-
     private fun <T> perTeam(s: ConfigurationSection, mapper: (ConfigurationSection) -> T): Map<GameTeam, T> =
         GameTeam.entries.associateWith { team -> mapper(s.section(team.id.uppercase())) }
 
@@ -206,8 +196,6 @@ class ConfigLoader(private val logger: Logger) {
         }
         val seconds = (map["seconds"] as? Number)?.toInt() ?: 5
         val amplifier = (map["amplifier"] as? Number)?.toInt() ?: 0
-        // The four-argument constructor is the widest one 1.7.10 offers; the
-        // particle and icon flags it lacks are cosmetic.
         PotionEffect(type, seconds * 20, amplifier, false)
     }
 
@@ -221,17 +209,11 @@ class ConfigLoader(private val logger: Logger) {
         }
     }
 
-    /**
-     * A material that is simply absent on this server version is skipped
-     * quietly - a 1.7.10 server has no barrier block, and saying so on every
-     * startup would be noise rather than information.
-     */
     private fun warnMaterial(raw: String, path: String): Material? {
         if (!Aliases.isOptional(raw)) logger.warning("Unknown material '$raw' at '$path'; ignoring")
         return null
     }
 
-    /** Never null: a missing section is treated as "all defaults". */
     private fun ConfigurationSection.section(path: String): ConfigurationSection =
         getConfigurationSection(path) ?: createSection(path)
 }

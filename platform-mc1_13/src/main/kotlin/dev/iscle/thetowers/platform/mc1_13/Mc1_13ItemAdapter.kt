@@ -9,10 +9,8 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BookMeta
 import org.bukkit.inventory.meta.LeatherArmorMeta
 
-/** Item metadata on 1.11+, where `setUnbreakable` is a first-class `ItemMeta` call. */
 @Suppress("DEPRECATION")
 class Mc1_13ItemAdapter : ItemAdapter {
-
     override fun makeUnbreakable(stack: ItemStack): ItemStack {
         val meta = stack.itemMeta ?: return stack
         meta.isUnbreakable = true
@@ -29,11 +27,8 @@ class Mc1_13ItemAdapter : ItemAdapter {
         return stack
     }
 
-    /**
-     * `Enchantment.PROTECTION_PROJECTILE` became `PROJECTILE_PROTECTION` in
-     * 1.20.5, so it is looked up by key rather than by constant.
-     */
     override fun addProjectileProtection(stack: ItemStack, level: Int): ItemStack {
+        // Looked up by key because the constant was renamed in 1.20.5.
         val enchantment = Enchantment.getByKey(NamespacedKey.minecraft("projectile_protection"))
             ?: return stack
         stack.addUnsafeEnchantment(enchantment, level)

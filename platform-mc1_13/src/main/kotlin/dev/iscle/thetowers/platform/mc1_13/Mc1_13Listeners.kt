@@ -10,15 +10,7 @@ import org.bukkit.event.block.BlockExplodeEvent
 import org.bukkit.event.entity.EntityPickupItemEvent
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent
 
-/**
- * Events that only exist on modern servers.
- *
- * `BlockExplodeEvent` (bed and respawn-anchor blasts), armour stands and
- * dispensers equipping armour all arrived after 1.7.10, so they can only be
- * referenced from this module.
- */
 class Mc1_13Listeners(private val hooks: PlatformHooks) : Listener {
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onBlockExplode(event: BlockExplodeEvent) = hooks.onBlocksWillChange(event.blockList())
 

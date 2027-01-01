@@ -1,16 +1,6 @@
 package dev.iscle.thetowers.storage
 
-
-
-/**
- * Crash-safety mirror of the in-memory block journal.
- *
- * Writes are batched and pushed on the database thread; the in-memory journal
- * stays authoritative for a normal reset. This table only matters when the
- * server dies mid-match.
- */
 class BlockJournalRepository(private val database: Database) {
-
     data class Entry(val packed: Long, val blockData: String)
 
     fun appendBatch(matchId: Long, entries: List<Entry>) {

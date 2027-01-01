@@ -9,16 +9,8 @@ import org.bukkit.event.block.BlockPistonRetractEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 
-/**
- * Blocks on 1.7.10 through 1.12.2.
- *
- * Before the 1.13 flattening a block is a numeric id plus a four-bit data
- * value, so a snapshot is just those two numbers - plus the captured
- * [BlockState] when the block carried a tile entity worth restoring.
- */
 @Suppress("DEPRECATION")
 class Mc1_7BlockAdapter : BlockAdapter {
-
     private class Snapshot(
         val typeId: Int,
         val data: Byte,
@@ -39,7 +31,6 @@ class Mc1_7BlockAdapter : BlockAdapter {
         val snap = snapshot as Snapshot
         val state = snap.state
         if (state != null) {
-            // Restores block type *and* tile-entity payload in one shot.
             state.update(true, false)
             return
         }
@@ -72,14 +63,8 @@ class Mc1_7BlockAdapter : BlockAdapter {
 
     override fun inventoryOf(state: BlockState): Inventory? = (state as? InventoryHolder)?.inventory
 
-    /**
-     * `BlockPistonRetractEvent.getBlocks()` arrived in 1.8.
-     *
-     * Before that the event exposes only the single location the piston is
-     * pulling from, and only for sticky pistons - a plain piston retract moves
-     * nothing, so an empty list is correct there.
-     */
     override fun pistonRetractBlocks(event: BlockPistonRetractEvent): List<Block> {
+        // Only sticky pistons pull a block back.
         if (!event.isSticky) return emptyList()
         val location = event.retractLocation ?: return emptyList()
         return listOf(location.block)

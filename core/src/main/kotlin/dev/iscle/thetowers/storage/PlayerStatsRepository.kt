@@ -3,9 +3,7 @@ package dev.iscle.thetowers.storage
 import dev.iscle.thetowers.model.MatchResult
 import java.util.UUID
 
-/** Lifetime, cross-match player statistics. */
 class PlayerStatsRepository(private val database: Database) {
-
     data class Stats(
         val name: String,
         val matches: Int,

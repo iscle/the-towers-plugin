@@ -7,13 +7,7 @@ import org.bukkit.entity.Item
 import org.bukkit.inventory.ItemStack
 import org.bukkit.scheduler.BukkitTask
 
-/**
- * Replacement for the map's two vanilla item spawners.
- *
- * Vanilla spawners tick constantly and pile up entities; these run on a fixed
- * schedule and refuse to spawn when nobody is nearby or when the local cap is
- * already met, which keeps the arena entity count flat.
- */
+/** Drops the iron and XP bottles at the middle towers. */
 class ItemSpawnerService(
     private val config: TowersConfig,
     private val arena: ArenaService,
@@ -35,7 +29,7 @@ class ItemSpawnerService(
                 val item = world.dropItem(location, ItemStack(spawner.item, spawner.amount))
                 item.velocity = item.velocity.zero()
                 if (config.arena.itemDespawnSeconds > 0) {
-                    // Bukkit counts ticks up to 6000 before despawning.
+                    // Items despawn at 6000 ticks.
                     item.ticksLived = (6000 - config.arena.itemDespawnSeconds * 20).coerceAtLeast(1)
                 }
             }
@@ -47,10 +41,7 @@ class ItemSpawnerService(
         tasks.clear()
     }
 
-    /**
-     * Scans the player list rather than `World.getNearbyEntities`, which does
-     * not exist before 1.8 - and with a handful of players it is cheaper too.
-     */
+    // World.getNearbyEntities doesn't exist before 1.8.
     private fun hasPlayerNearby(location: Location): Boolean =
         location.world?.players?.any { it.location.distanceSquared(location) <= PLAYER_RANGE_SQ } ?: false
 
@@ -60,17 +51,9 @@ class ItemSpawnerService(
         } ?: 0
 
     private companion object {
-        /** `RequiredPlayerRange` on the map's spawners. */
+        // Same limits as the map's own spawners.
         const val PLAYER_RANGE_SQ = 64.0 * 64.0
 
-        /**
-         * `MaxNearbyEntities` on the map's spawners.
-         *
-         * The vanilla check never actually fired, because it looks around the
-         * spawner block - which sits sealed in bedrock twenty blocks below
-         * where the items appear. Keeping the number honours the map's stated
-         * limit while still bounding the pile if despawning is turned off.
-         */
         const val MAX_STACKED = 64
         const val ITEM_RANGE_SQ = 8.0 * 8.0
     }

@@ -9,16 +9,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
 
-/**
- * SQLite-backed persistence.
- *
- * A plain `DriverManager` connection rather than a pool: SQLite tolerates one
- * writer, every write is already funnelled through [io] (a dedicated
- * single-thread executor), and a connection pool would drag in a dependency
- * that needs a newer JVM than a 1.7.10 server runs on.
- *
- * Nothing here ever runs on the server main thread.
- */
+/** SQLite storage. Writes are queued on a single background thread. */
 class Database(
     private val dataFolder: File,
     private val fileName: String,
@@ -26,11 +17,6 @@ class Database(
 ) {
     private var connection: Connection? = null
 
-    /**
-     * Guards every access. Bukkit async tasks outlive a plugin disable, so
-     * "the pool is gone" has to be a normal, non-throwing outcome rather than
-     * an `UninitializedPropertyAccessException` in someone else's thread.
-     */
     @Volatile
     private var open = false
 
@@ -46,8 +32,7 @@ class Database(
     fun open() {
         dataFolder.mkdirs()
         val file = File(dataFolder, fileName)
-        // Force the driver to load through *our* classloader; relocated shading
-        // otherwise hides it from the DriverManager service lookup.
+        // DriverManager doesn't find drivers bundled in a plugin on its own.
         Class.forName("org.sqlite.JDBC")
         val conn = DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
         conn.createStatement().use { st ->
@@ -67,8 +52,6 @@ class Database(
 
     fun close() {
         if (!open) return
-        // Stop accepting work first, then drain, then tear the pool down, so
-        // an in-flight task can never see a half-closed pool.
         open = false
         io.shutdown()
         if (!io.awaitTermination(10, TimeUnit.SECONDS)) {
@@ -79,33 +62,17 @@ class Database(
         connection = null
     }
 
-    /**
-     * Runs [block] against the database, or returns null if it is not open.
-     * Caller must already be off the main thread.
-     */
     fun <T> withConnectionOrNull(block: (Connection) -> T): T? {
         val conn = connection?.takeIf { open } ?: return null
         return synchronized(conn) { block(conn) }
     }
 
-    /**
-     * Runs [block] against the database. Caller must already be off-main.
-     *
-     * Serialised on the connection: reads come from Bukkit's async pool while
-     * writes come from [io], and a single JDBC connection is not thread-safe.
-     */
+    /** Blocking. Synchronized because a JDBC connection isn't thread-safe. */
     fun <T> withConnection(block: (Connection) -> T): T {
         val conn = connection?.takeIf { open } ?: error("The Towers database is not open")
         return synchronized(conn) { block(conn) }
     }
 
-    /**
-     * Runs [block] inside a transaction on the database thread.
-     *
-     * HikariCP would reset a dirty connection on return anyway, but doing it
-     * explicitly means a half-applied batch is never visible to a reader that
-     * grabs another pooled connection first.
-     */
     fun submitTransaction(block: (Connection) -> Unit) = submit { conn ->
         val previousAutoCommit = conn.autoCommit
         conn.autoCommit = false
@@ -120,7 +87,6 @@ class Database(
         }
     }
 
-    /** Queues [block] on the database thread. Silently dropped once closed. */
     fun submit(block: (Connection) -> Unit) {
         if (!open) return
         io.execute {
@@ -134,7 +100,6 @@ class Database(
         }
     }
 
-    /** Blocks until every queued write has been applied. */
     fun flush(timeoutSeconds: Long = 10) {
         if (!open) return
         val latch = java.util.concurrent.CountDownLatch(1)
@@ -185,8 +150,6 @@ class Database(
                 )
                 """.trimIndent(),
             )
-            // Crash-safety journal: the pre-match state of every block a match
-            // touched. Replayed on startup if `matches.rolled_back` is 0.
             st.executeUpdate(
                 """
                 CREATE TABLE IF NOT EXISTS block_journal (
@@ -197,7 +160,6 @@ class Database(
                 )
                 """.trimIndent(),
             )
-            // Pristine container contents, captured once and reused by every reset.
             st.executeUpdate(
                 """
                 CREATE TABLE IF NOT EXISTS container_baseline (

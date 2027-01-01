@@ -12,12 +12,7 @@ import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.inventory.ItemStack
 import java.util.logging.Logger
 
-/**
- * Captures and restores the contents of every supply chest in the arena.
- *
- * The map ships around forty chests full of loot; without this they would sit
- * empty after the first match.
- */
+/** Saves and restores the contents of the arena's chests. */
 class ContainerSnapshotService(
     private val arena: ArenaService,
     private val repository: ContainerBaselineRepository,
@@ -26,29 +21,17 @@ class ContainerSnapshotService(
     private val scheduler: Scheduler,
     private val logger: Logger,
 ) {
-    /** packed position -> serialised `ItemStack[]` */
+    /** Packed position to serialized contents. */
     private var baseline: Map<Long, ByteArray> = emptyMap()
 
     val isLoaded: Boolean get() = baseline.isNotEmpty()
     val size: Int get() = baseline.size
 
-    /** Loads the stored baseline. Blocking; call off the main thread. */
     fun loadFromDatabase() {
         baseline = repository.loadAll().associate { it.packed to it.contents }
         logger.info("Loaded container baseline for ${baseline.size} container(s)")
     }
 
-    /**
-     * Walks the arena and records the contents of every container it finds.
-     *
-     * Split across ticks on purpose. A world converted from an old Minecraft
-     * version hands back chunks whose block entities are not attached yet, so
-     * scanning in the same tick that force-loads them finds nothing at all.
-     * Phase one pins the chunks, phase two - a few ticks later, once the
-     * server has actually finished loading them - reads them.
-     *
-     * @param onDone receives the number of containers captured
-     */
     fun captureBaseline(onDone: (Int) -> Unit = {}) {
         scheduler.requireSync()
         val world = arena.world ?: run {
@@ -97,12 +80,6 @@ class ContainerSnapshotService(
         }
     }
 
-    /**
-     * Restores every known container. Returns how many were written.
-     *
-     * Positions whose block is no longer a container are skipped; the block
-     * restore already handled those.
-     */
     fun restoreAll(): Int {
         val world = arena.world ?: return 0
         if (baseline.isEmpty()) return 0
@@ -132,11 +109,6 @@ class ContainerSnapshotService(
         return result
     }
 
-    /**
-     * Serialised through [YamlConfiguration] because the configuration
-     * serialisation contract tolerates null slots and has been stable across
-     * every version the plugin supports.
-     */
     private fun serialize(contents: Array<ItemStack?>): ByteArray {
         val yaml = YamlConfiguration()
         yaml.set("size", contents.size)
@@ -154,7 +126,7 @@ class ContainerSnapshotService(
     }
 
     private companion object {
-        /** Long enough for a freshly converted chunk to finish loading. */
+        // Converted chunks only get their tile entities a few ticks after loading.
         const val LOAD_SETTLE_TICKS = 40L
     }
 }

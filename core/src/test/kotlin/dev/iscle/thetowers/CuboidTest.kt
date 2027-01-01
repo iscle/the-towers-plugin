@@ -8,8 +8,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CuboidTest {
-
-    /** Blue's scorebox, as configured: the 3x3 slab platform on the tower. */
     private val blueScorebox = Cuboid(-85, 200, 1151, -83, 203, 1153)
 
     @Test
@@ -38,8 +36,6 @@ class CuboidTest {
 
     @Test
     fun `rejects inverted corners instead of silently swapping them`() {
-        // ConfigLoader normalises before constructing; anything that reaches
-        // the constructor un-normalised is a bug worth failing loudly on.
         assertFailsWith<IllegalArgumentException> { Cuboid(5, 0, 0, 1, 0, 0) }
         assertFailsWith<IllegalArgumentException> { Cuboid(0, 5, 0, 0, 1, 0) }
         assertFailsWith<IllegalArgumentException> { Cuboid(0, 0, 5, 0, 0, 1) }
@@ -47,7 +43,6 @@ class CuboidTest {
 
     @Test
     fun `chunk keys cover every overlapped chunk`() {
-        // The arena spans x -92..92 and z 1128..1176 by default.
         val arena = Cuboid(-92, 178, 1128, 92, 216, 1176)
         val keys = arena.chunkKeys().toSet()
         val expected = ((-92 shr 4)..(92 shr 4)).flatMap { cx ->

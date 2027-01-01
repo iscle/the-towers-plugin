@@ -9,41 +9,24 @@ import java.nio.file.StandardCopyOption
 import java.util.logging.Logger
 import kotlin.io.path.name
 
-/**
- * Keeps a pristine copy of the map on disk and puts pieces of it back.
- *
- * This is what makes a reset provably identical to the original: the bytes
- * that get written back are the same bytes the map author shipped, not a
- * reconstruction of them.
- */
+/** Keeps an untouched copy of the map in `plugins/TheTowers/template`. */
 class WorldTemplateService(
     private val config: TowersConfig,
     private val logger: Logger,
     plugin: Plugin,
 ) {
-    /** `plugins/TheTowers/template/<worldName>/` */
     val templateDir: File = File(File(plugin.dataFolder, "template"), config.worldName)
 
-    /** Marker written last, so a half-finished capture is never mistaken for a good one. */
     private val completeMarker: File get() = File(templateDir, ".complete")
 
     val exists: Boolean get() = File(templateDir, "region").isDirectory && completeMarker.isFile
 
-    /**
-     * Copies the live world folder into the template.
-     *
-     * Must only be run while the map is pristine, which is why it happens on
-     * first enable and otherwise only on explicit admin request.
-     */
     fun capture(source: File): Boolean {
         if (!source.isDirectory) {
             logger.severe("Cannot capture template: '${source.absolutePath}' is not a directory")
             return false
         }
-        // Built in a staging directory and swapped in only once complete: a
-        // failure halfway through must never leave the plugin with no
-        // template, because restoreRegions() would then read "no template
-        // file" as "this region should not exist" and delete the live map.
+        // Copy to a staging folder first so a failure never leaves a broken template.
         val staging = File(templateDir.parentFile, "${templateDir.name}.staging")
         return runCatching {
             if (staging.exists()) staging.deleteRecursively()
@@ -73,15 +56,7 @@ class WorldTemplateService(
         }
     }
 
-    /**
-     * Copies region files back over the live world.
-     *
-     * @param target        the live world folder (must be unloaded)
-     * @param regions       region-file coordinates to restore, or null for all
-     * @return how many files were written
-     */
     fun restoreRegions(target: File, regions: Set<RegionKey>?): Int {
-        // Refusing here is what stops a broken template from wiping the map.
         check(exists) { "the pristine template is missing or incomplete" }
         var written = 0
         for (folder in REGION_FOLDERS) {
@@ -102,12 +77,11 @@ class WorldTemplateService(
                 written++
             }
 
-            // A region the match created from scratch has no template
-            // counterpart; deleting it is what "restore" means for it.
             val live = targetDir.listFiles { file -> file.isFile && file.name.endsWith(".mca") }.orEmpty()
             for (file in live) {
                 val key = RegionKey.parse(file.name) ?: continue
                 if (regions != null && key !in regions) continue
+                // Regions created during the match aren't in the template.
                 if (!File(sourceDir, file.name).exists()) {
                     file.delete()
                     written++
@@ -146,12 +120,11 @@ class WorldTemplateService(
     }
 
     private companion object {
-        /** All three per-chunk stores a modern server writes. */
         val REGION_FOLDERS = listOf("region", "entities", "poi")
     }
 }
 
-/** Coordinates of one `r.X.Z.mca` file. */
+/** Coordinates of an `r.<x>.<z>.mca` file. */
 data class RegionKey(val x: Int, val z: Int) {
     val fileName: String get() = "r.$x.$z.mca"
 
@@ -163,7 +136,6 @@ data class RegionKey(val x: Int, val z: Int) {
             return RegionKey(match.groupValues[1].toInt(), match.groupValues[2].toInt())
         }
 
-        /** The region file that owns the given block coordinates. */
         fun ofBlock(x: Int, z: Int): RegionKey = RegionKey(x shr 9, z shr 9)
     }
 }

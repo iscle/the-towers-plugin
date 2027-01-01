@@ -9,9 +9,7 @@ import org.bukkit.boss.BossBar
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 
-/** Titles, action bars and a real boss bar. */
 class Mc1_13UiAdapter(private val plugin: Plugin) : UiAdapter {
-
     private val key = NamespacedKey(plugin, "towers")
     private var bar: BossBar? = null
 

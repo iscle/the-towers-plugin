@@ -8,12 +8,6 @@ import org.bukkit.Sound
 import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitTask
 
-/**
- * Pre-match countdown.
- *
- * Replaces the map's `/say 5 4 3 2 1` command-block chain and, unlike the
- * original, cancels the instant a team un-readies.
- */
 class CountdownService(
     private val messages: Messages,
     private val ui: UiAdapter,
@@ -67,15 +61,7 @@ class CountdownService(
     }
 }
 
-/**
- * Plays the countdown ping.
- *
- * [Sound] is an enum whose constants were renamed wholesale in 1.9, so the
- * name is resolved once by trying the known spellings rather than referencing
- * a constant that only exists on one side of that split.
- */
 class SoundPlayer {
-
     private val sound: Sound? = CANDIDATES.firstNotNullOfOrNull { name ->
         runCatching { Sound.valueOf(name) }.getOrNull()
     }
@@ -86,6 +72,7 @@ class SoundPlayer {
     }
 
     private companion object {
+        // Renamed in 1.9 and again in 1.13.
         val CANDIDATES = listOf("BLOCK_NOTE_BLOCK_PLING", "BLOCK_NOTE_PLING", "NOTE_PLING")
     }
 }

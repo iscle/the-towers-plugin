@@ -10,14 +10,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 
-/**
- * Everything a player is handed when they spawn.
- *
- * Team armour is marked with a lore line rather than persistent item data:
- * the persistent-data API only exists from 1.14, and a lore marker works
- * identically on every supported version - and doubles as a hint to the
- * player about why they cannot wear the other team's gear.
- */
 class LoadoutService(
     private val config: TowersConfig,
     private val items: ItemAdapter,
@@ -36,7 +28,6 @@ class LoadoutService(
             "everyone who playtested the original.",
     )
 
-    /** Lobby kit: adventure mode, food and the rule book. */
     fun applyLobby(player: Player) {
         player.gameMode = GameMode.ADVENTURE
         if (config.lobby.foodAmount > 0) {
@@ -45,7 +36,6 @@ class LoadoutService(
         if (config.lobby.giveRuleBook) player.inventory.setItem(8, ruleBook())
     }
 
-    /** Combat kit handed out on every (re)spawn into a tower. */
     fun applyCombat(player: Player, team: GameTeam) {
         player.gameMode = GameMode.SURVIVAL
         if (config.respawn.foodAmount > 0) {
@@ -60,11 +50,6 @@ class LoadoutService(
 
     fun ruleBook(): ItemStack = items.writtenBook("The Towers", "Quijx", ruleBookPages)
 
-    /**
-     * The four pieces from the map's respawn-room chests, reproduced exactly:
-     * dyed in the team colour, ordinary breakable leather, and Projectile
-     * Protection II on the leggings only.
-     */
     private fun equipTeamArmor(player: Player, team: GameTeam) {
         val inventory = player.inventory
         inventory.helmet = teamPiece(Material.LEATHER_HELMET, team, "Helmet")
@@ -82,7 +67,6 @@ class LoadoutService(
         return items.addLore(stack, teamMarker(team))
     }
 
-    /** The team an item belongs to, or `null` if it is not team gear. */
     fun teamOf(item: ItemStack?): GameTeam? {
         if (item == null) return null
         val lore = items.lore(item)
@@ -93,10 +77,10 @@ class LoadoutService(
         return null
     }
 
+    /** Team gear is tagged through its lore, which works on every version. */
     private fun teamMarker(team: GameTeam): String = "${ChatColor.DARK_GRAY}${team.displayName} team gear"
 
     private companion object {
-        /** As found on the leggings in the map's respawn-room chests. */
         const val LEGGING_PROJECTILE_PROTECTION = 2
     }
 }

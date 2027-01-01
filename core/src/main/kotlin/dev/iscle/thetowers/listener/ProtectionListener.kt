@@ -18,10 +18,6 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.ItemStack
 
-/**
- * Player-facing rules that are not about placing blocks:
- * team armour, lobby inventory locking and observer isolation.
- */
 class ProtectionListener(
     private val context: MatchContext,
     private val arena: ArenaService,
@@ -30,28 +26,16 @@ class ProtectionListener(
     private val messages: Messages,
     private val players: PlayerAdapter,
 ) : Listener {
-
-    /** "Don't wear the dyed armor of the other team" - now enforced. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onInventoryClick(event: InventoryClickEvent) {
         val player = event.whoClicked as? Player ?: return
         val session = registry.find(player) ?: return
 
         if (!context.isLive || !session.playing) {
-            // Lobby players may rearrange their own inventory, as they could
-            // in the original; they just cannot drop anything (see onDrop).
-            // Observers get nothing to click.
             if (session.observer) event.isCancelled = true
             return
         }
-        // Cancel *any* click that touches the other team's gear, not just a
-        // click on the armour slot: shift-click, number-key swap, offhand swap
-        // and drag all reach the armour slots without ever reporting
-        // SlotType.ARMOR, and a number-key swap does not put the item in
-        // currentItem or cursor at all.
-        // A number-key swap puts the moved item in neither currentItem nor
-        // cursor, so the hotbar slot has to be read directly. (Off-hand swaps
-        // cannot reach an armour slot on any supported version.)
+        // Number-key swaps don't show up in currentItem or cursor.
         val swapped = if (event.click == ClickType.NUMBER_KEY) {
             event.view.bottomInventory.getItem(event.hotbarButton)
         } else {
@@ -77,8 +61,6 @@ class ProtectionListener(
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onArmorRightClick(event: PlayerInteractEvent) {
         if (!players.isMainHand(event)) return
-        // Only right-clicks equip armour; filtering here stops every swing of
-        // a held helmet from being cancelled and spamming the message.
         if (event.action != Action.RIGHT_CLICK_AIR && event.action != Action.RIGHT_CLICK_BLOCK) return
         val item = event.item ?: return
         if (!isForeignArmor(item, event.player)) return
@@ -92,7 +74,6 @@ class ProtectionListener(
         if (!context.isLive || !session.playing) event.isCancelled = true
     }
 
-    /** Also reachable from the platform's version-specific listeners. */
     fun isForeignArmor(item: ItemStack?, player: Player): Boolean {
         val owner = loadouts.teamOf(item) ?: return false
         val team = registry.find(player)?.team ?: return true

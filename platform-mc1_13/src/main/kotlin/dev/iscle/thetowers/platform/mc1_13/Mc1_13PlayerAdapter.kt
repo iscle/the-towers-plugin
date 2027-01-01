@@ -7,9 +7,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.EquipmentSlot
 
-/** Player state on 1.13+, where real spectator mode and the attribute API exist. */
 class Mc1_13PlayerAdapter : PlayerAdapter {
-
     override fun maxHealth(player: Player): Double =
         player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
 

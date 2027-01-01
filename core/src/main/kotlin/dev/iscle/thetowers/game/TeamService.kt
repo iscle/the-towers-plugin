@@ -16,12 +16,6 @@ import org.bukkit.World
 import org.bukkit.entity.Player
 import kotlin.math.abs
 
-/**
- * Team membership, the observer deck and the ready flags.
- *
- * This is the plugin's replacement for the map's join/leave pressure-plate
- * command-block chains.
- */
 class TeamService(
     private val config: TowersConfig,
     private val context: MatchContext,
@@ -32,10 +26,8 @@ class TeamService(
     private val messages: Messages,
     private val playerAdapter: PlayerAdapter,
 ) {
-    /** Callback set by [GameManager] so a ready change can trigger a countdown. */
     var onReadyChanged: (() -> Unit)? = null
 
-    /** Callback set by [GameManager] to deploy a mid-match joiner into a tower. */
     var onMidMatchJoin: ((Player, GameTeam) -> Unit)? = null
 
     fun sendToLobby(player: Player) {
@@ -87,29 +79,21 @@ class TeamService(
 
     fun leaveTeam(player: Player): Boolean {
         val session = registry.find(player) ?: return false
-        // Spectators cannot step on the exit plate, so /towers leave is the
-        // only way off the observer deck.
         if (session.observer) {
             leaveObserver(player)
             return true
         }
         val team = session.team ?: return false
-        // No penalty for leaving mid-match: going back to the lobby already
-        // clears your inventory, so leaving and rejoining costs you exactly
-        // what dying costs you. That is what the original did too - its join
-        // circuit teleported you into the void.
         messages.broadcast("team.left", "player" to player.name, "team" to team.coloredName)
         sendToLobby(player)
         onReadyChanged?.invoke()
         return true
     }
 
-    /** Announces a player resuming the match after a dropped connection. */
     fun announceRejoin(player: Player, team: GameTeam) {
         messages.broadcast("team.rejoined", "player" to player.name, "team" to team.coloredName)
     }
 
-    /** Puts an existing observer back on the deck after a world swap. */
     fun returnObserver(player: Player) {
         val session = registry.find(player) ?: return
         if (!session.observer) return
@@ -143,7 +127,6 @@ class TeamService(
         messages.send(player, "observer.left")
     }
 
-    /** Everyone except [player]; needed to hide observers on old servers. */
     private fun otherPlayers(player: Player): Collection<Player> =
         Bukkit.getOnlinePlayers().filter { it.uniqueId != player.uniqueId }
 
@@ -152,8 +135,6 @@ class TeamService(
         player.teleport(arena.readyRoom(team))
         loadouts.applyLobby(player)
     }
-
-    // -------------------------------------------------------------------- ready
 
     fun setReady(player: Player, ready: Boolean) {
         val session = registry.find(player) ?: return
@@ -165,15 +146,7 @@ class TeamService(
         onReadyChanged?.invoke()
     }
 
-    /**
-     * Recomputes every ready flag from where players are standing.
-     *
-     * Position, not events, is authoritative here. `Action.PHYSICAL` only
-     * fires on the plate's unpowered-to-powered transition, so a player who
-     * hops off and straight back on - inside the plate's 20-tick release
-     * delay - would never produce a second event and would be stuck
-     * un-ready. Re-deriving the flag once a second cannot get stuck.
-     */
+    /** Plates only fire when first pressed, so hopping off and back on would be missed without this. */
     fun refreshReadyFlags() {
         val world = arena.world ?: return
         for (team in GameTeam.entries) {
@@ -205,9 +178,7 @@ class TeamService(
         registry.all.forEach { it.ready = false }
     }
 
-    // ----------------------------------------------------------------- balance
-
-    /** Rejects a join that would make one team more than one player larger. */
+    /** Rejects joins that would put a team more than one player ahead. */
     private fun isBalanced(target: GameTeam, session: TowersPlayer): Boolean {
         val current = session.team
         val targetSize = registry.size(target) + 1

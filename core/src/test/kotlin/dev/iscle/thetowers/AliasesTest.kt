@@ -8,13 +8,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The alias table is what lets one `config.yml` work on both sides of the 1.13
- * flattening. These run against the 1.7.10 API on the test classpath, so a
- * modern name resolving here proves the legacy direction works.
- */
 class AliasesTest {
-
     @Test
     fun `modern names resolve to their pre-flattening equivalents`() {
         assertEquals(Material.MOB_SPAWNER, Aliases.material("SPAWNER"))
@@ -46,8 +40,6 @@ class AliasesTest {
 
     @Test
     fun `blocks that only exist on one side are marked optional`() {
-        // These appear in the shipped config; on 1.7.10 they cannot resolve,
-        // and the loader must stay quiet about it rather than warn on boot.
         for (name in listOf("BARRIER", "STRUCTURE_BLOCK", "OBSERVER", "CHAIN_COMMAND_BLOCK")) {
             assertTrue(Aliases.isOptional(name), "$name should be optional")
         }

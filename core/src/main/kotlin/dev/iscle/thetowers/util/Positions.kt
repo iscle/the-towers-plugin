@@ -4,24 +4,17 @@ import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.block.Block
 
-/**
- * Packs a block position into a single `Long` so the block journal can use a
- * primitive-keyed map instead of allocating a `Location` per changed block.
- *
- * Layout: `[26 bits x][12 bits y][26 bits z]`, which covers the whole vanilla
- * world height and +/-33.5M blocks horizontally.
- */
+/** Packs a block position into a Long: 26 bits x, 26 bits z, 12 bits y. */
 object Positions {
     private const val X_BITS = 26
     private const val Z_BITS = 26
-    private const val Y_BITS = 64 - X_BITS - Z_BITS // 12
+    private const val Y_BITS = 64 - X_BITS - Z_BITS
     private const val Y_MASK = (1L shl Y_BITS) - 1
     private const val XZ_MASK = (1L shl X_BITS) - 1
     private const val Y_SHIFT = 0
     private const val Z_SHIFT = Y_BITS
     private const val X_SHIFT = Y_BITS + Z_BITS
 
-    /** Offset applied to Y so negative build heights survive the packing. */
     private const val Y_OFFSET = 2048
 
     fun pack(x: Int, y: Int, z: Int): Long =
