@@ -21,8 +21,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      # checkAll also runs verifyApiCompatibility, which resolves every Bukkit
-      # symbol in each built jar against the API of the era it targets.
       - name: Build and verify
         run: ./gradlew build checkAll --no-daemon
 

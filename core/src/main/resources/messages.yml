@@ -1,4 +1,4 @@
-# Colour codes use &, e.g. &c for red. Placeholders use <angle_brackets>.
+# Use & for colour codes, such as &c for red. <names> are filled in by the plugin.
 prefix: "&8[&9&lThe&r &c&lTowers&r&8] &7"
 
 general:
@@ -56,18 +56,15 @@ protection:
   blacklisted: "&cThat block is not allowed here."
   enemy-armor: "&cYou cannot wear the other team's armour."
 
-# Progress bar and sidebar. On 1.7.10 there is no boss bar, so the progress
-# lines fall back to chat.
-#
-# Sidebar note: before 1.13 a sidebar line is capped at 16 characters for the
-# entry itself, extended by a 16-character team prefix. Keep these short or
-# they will be truncated on old servers.
+# Sent as chat messages before 1.13.
 bossbar:
   countdown: "&eStarting in &f<seconds>s"
   time-left: "&bTime left &f<time>"
   celebration: "&6Resetting the map soon..."
   reset: "&6<detail> &f<percent>%"
 
+# Keep these short: before 1.13 a line is cut off after 32 characters,
+# including colour codes.
 sidebar:
   title: "&b&lThe Towers"
   divider: "&8&m                    "

@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""
-Verifies that every Bukkit symbol a module references exists in a target API.
-
-`core` and `platform-legacy` are compiled against the *oldest* supported Bukkit
-API, which guarantees they never reach for something a 1.7.10 server lacks. The
-opposite direction has no compiler to enforce it: a method that existed in
-1.7.10 and was later *removed* would compile happily and then fail at runtime
-on a modern server.
-
-This walks the compiled classes, pulls every `org/bukkit` type and member out
-of the constant pool, and resolves each against the target API - following
-supertypes, because most calls land on an inherited member.
+"""Checks that every Bukkit class, method and field a plugin jar uses exists in an API jar.
 
 Usage: verify-api.py <api.jar> <label> <classes-dir-or-plugin-jar>...
 """
@@ -26,7 +15,7 @@ FIELD = re.compile(r'//\s*Field\s+(org/bukkit/[\w$/]+)\.([\w$]+):')
 CLASSREF = re.compile(r'//\s*class\s+(org/bukkit/[\w$/]+)')
 HEADER = re.compile(r'^(?:public |final |abstract |static |)*(?:class|interface|enum)\s+([\w.$]+)(.*)\{', re.M)
 
-# Inherited from java.lang.Object / java.lang.Enum; never declared by Bukkit.
+# Inherited from Object or Enum, so never declared by Bukkit.
 UNIVERSAL = {
     'toString', 'hashCode', 'equals', 'getClass', 'name', 'ordinal',
     'compareTo', 'notify', 'notifyAll', 'wait', 'clone', 'finalize',
@@ -40,13 +29,7 @@ def batched(items, size):
 
 
 def plugin_classes(sources, workdir):
-    """
-    Class files to inspect.
-
-    Accepts directories or a built plugin jar. For a jar, only the plugin's
-    own classes are extracted - the relocated Kotlin runtime shaded alongside
-    them is not ours to check.
-    """
+    """The plugin's own class files, without the bundled libraries."""
     files = []
     for source in sources:
         path = Path(source)
@@ -54,13 +37,10 @@ def plugin_classes(sources, workdir):
             extracted = Path(workdir) / path.stem
             with zipfile.ZipFile(path) as zf:
                 for entry in zf.namelist():
-                    if not entry.endswith('.class'):
-                        continue
-                    if not entry.startswith('dev/iscle/thetowers/'):
-                        continue
-                    if entry.startswith('dev/iscle/thetowers/libs/'):
-                        continue
-                    zf.extract(entry, extracted)
+                    if (entry.endswith('.class')
+                            and entry.startswith('dev/iscle/thetowers/')
+                            and not entry.startswith('dev/iscle/thetowers/libs/')):
+                        zf.extract(entry, extracted)
             files.extend(extracted.rglob('*.class'))
         else:
             files.extend(path.rglob('*.class'))
@@ -82,7 +62,7 @@ def collect_references(sources, workdir):
 
 
 def build_index(jar):
-    """class name -> (set of member names, list of supertypes), for all of org.bukkit."""
+    """Maps each Bukkit class to its member names and supertypes."""
     with zipfile.ZipFile(jar) as zf:
         names = [e[:-6] for e in zf.namelist()
                  if e.endswith('.class') and e.startswith('org/bukkit/')]
@@ -136,12 +116,8 @@ def main():
     for owner, name, desc in sorted(methods):
         if owner not in known or name in UNIVERSAL:
             continue
-        member = owner.split('/')[-1].split('$')[-1] if name == '<init>' else name
-        if name == '<init>':
-            member = '<init>'
-            if not declares(index, owner, owner.split('/')[-1].split('$')[-1]):
-                problems.append('%s.<init>%s' % (owner, desc))
-            continue
+        # javap lists constructors under the class name.
+        member = re.split(r'[/$]', owner)[-1] if name == '<init>' else name
         if not declares(index, owner, member):
             problems.append('%s.%s%s' % (owner, name, desc))
     for owner, name in sorted(fields):
