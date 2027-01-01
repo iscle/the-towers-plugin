@@ -1,18 +1,18 @@
 package dev.iscle.thetowers.util
 
-import dev.iscle.thetowers.platform.PlayerAdapter
 import org.bukkit.GameMode
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.potion.PotionEffect
 
 /** Clears inventory, effects, health, hunger and XP. */
-fun Player.fullReset(gameMode: GameMode, players: PlayerAdapter) {
+fun Player.fullReset(gameMode: GameMode) {
+    if (isDead) spigot().respawn()
     activePotionEffects.toList().forEach { removePotionEffect(it.type) }
     inventory.clear()
     inventory.setArmorContents(arrayOfNulls(4))
     this.gameMode = gameMode
-    health = players.maxHealth(this)
+    health = maxHealth
     foodLevel = 20
     saturation = 20f
     exhaustion = 0f

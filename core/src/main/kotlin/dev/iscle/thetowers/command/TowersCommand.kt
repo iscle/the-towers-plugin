@@ -11,6 +11,7 @@ import dev.iscle.thetowers.game.MatchContext
 import dev.iscle.thetowers.game.PlayerRegistry
 import dev.iscle.thetowers.game.ScoreService
 import dev.iscle.thetowers.game.TeamService
+import dev.iscle.thetowers.model.GameState
 import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.storage.PlayerStatsRepository
 import dev.iscle.thetowers.ui.Messages
@@ -54,7 +55,7 @@ class TowersCommand(
             "help" -> help(sender)
             "status" -> status(sender)
             "join" -> playerOnly(sender) { join(it, rest.firstOrNull()) }
-            "leave" -> playerOnly(sender) { teams.leaveTeam(it) }
+            "leave" -> playerOnly(sender) { if (!teams.leaveTeam(it)) teams.sendHome(it) }
             "observe", "spectate" -> playerOnly(sender) { teams.joinObserver(it) }
             "ready" -> playerOnly(sender) { ready(it) }
             "stats" -> stats(sender, rest.firstOrNull())
@@ -163,6 +164,10 @@ class TowersCommand(
             messages.send(sender, "general.world-not-loaded")
             return
         }
+        captureTemplate(sender)
+    }
+
+    private fun captureTemplate(sender: CommandSender) {
         sender.sendMessage("${ChatColor.GRAY}Saving the world and capturing the template...")
         host.captureWorldTemplate { ok ->
             sender.sendMessage(
@@ -174,6 +179,10 @@ class TowersCommand(
 
     private fun purgeLegacy(sender: CommandSender, args: List<String>) {
         val dryRun = args.firstOrNull()?.lowercase() != "confirm"
+        if (!dryRun && context.state != GameState.LOBBY) {
+            messages.send(sender, "general.match-in-progress")
+            return
+        }
         val report = legacy.purge(dryRun)
         val verb = if (dryRun) "Would remove" else "Removed"
         sender.sendMessage(
@@ -181,6 +190,8 @@ class TowersCommand(
                 "${report.objectivesRemoved} legacy objective(s)." +
                 if (dryRun) " Run /towers purge-legacy confirm to apply." else "",
         )
+        // Otherwise the next reset would bring everything back.
+        if (report.blocksRemoved > 0 && !dryRun) captureTemplate(sender)
     }
 
     private fun setTeam(sender: CommandSender, args: List<String>) {
@@ -206,7 +217,7 @@ class TowersCommand(
 
     private fun reload(sender: CommandSender) {
         host.reloadMessages()
-        sender.sendMessage("${ChatColor.GREEN}Configuration reloaded.")
+        sender.sendMessage("${ChatColor.GREEN}Messages reloaded.")
     }
 
     private fun status(sender: CommandSender) {
@@ -286,7 +297,7 @@ class TowersCommand(
 
         val PLAYER_HELP = listOf(
             "join [red|blue]" to "Join a team (auto-balances when omitted)",
-            "leave" to "Return to the lobby",
+            "leave" to "Leave your team, or the game if you are in the lobby",
             "observe" to "Move to the observer deck",
             "ready" to "Toggle your ready flag",
             "status" to "Show the current match state",
@@ -302,7 +313,7 @@ class TowersCommand(
             "template [capture]" to "Inspect or re-capture the pristine world template",
             "purge-legacy [confirm]" to "Strip the original command-block machinery",
             "setteam <player> <team>" to "Move a player to a team",
-            "reload" to "Reload config.yml and messages.yml",
+            "reload" to "Reload messages.yml",
         )
     }
 }

@@ -10,13 +10,11 @@ import dev.iscle.thetowers.model.GameTeam
 import dev.iscle.thetowers.model.MatchResult
 import dev.iscle.thetowers.storage.MatchRepository
 import dev.iscle.thetowers.storage.PlayerStatsRepository
-import dev.iscle.thetowers.platform.PlayerAdapter
 import dev.iscle.thetowers.platform.UiAdapter
 import dev.iscle.thetowers.ui.Messages
 import dev.iscle.thetowers.ui.SidebarService
 import dev.iscle.thetowers.util.Scheduler
 import dev.iscle.thetowers.util.fullReset
-import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -38,7 +36,6 @@ class GameManager(
     private val itemSpawners: ItemSpawnerService,
     private val sidebar: SidebarService,
     private val ui: UiAdapter,
-    private val playerAdapter: PlayerAdapter,
     private val messages: Messages,
     private val matchRepository: MatchRepository,
     private val statsRepository: PlayerStatsRepository,
@@ -50,6 +47,9 @@ class GameManager(
     private var elapsedSeconds = 0
     private var matchRecordClosed = true
     private var lastMatchId = 0L
+
+    /** Set after a reset when auto-restart is off. */
+    private var waitingForAdmin = false
 
     val state: GameState get() = context.state
 
@@ -79,7 +79,7 @@ class GameManager(
         elapsedSeconds = 0
         itemSpawners.stop()
         ui.hideProgress()
-        for (player in Bukkit.getOnlinePlayers()) {
+        for (player in registry.players) {
             val session = registry.find(player) ?: continue
             session.resetMatchState()
             if (session.observer) teams.returnObserver(player) else teams.sendToLobby(player)
@@ -89,7 +89,7 @@ class GameManager(
     fun onRosterChanged() = evaluateReadiness()
 
     private fun evaluateReadiness() {
-        if (!config.match.autoStart) return
+        if (!config.match.autoStart || waitingForAdmin) return
         when (context.state) {
             GameState.LOBBY -> if (teams.bothTeamsReady()) startCountdown()
             GameState.COUNTDOWN -> if (!teams.bothTeamsReady()) {
@@ -117,13 +117,13 @@ class GameManager(
         context.startedAt = System.currentTimeMillis()
         context.state = GameState.RUNNING
         matchRecordClosed = false
+        waitingForAdmin = false
 
         val matchId = nextMatchId()
         context.matchId = matchId
         reset.onMatchStart(matchId)
         matchRepository.openMatch(matchId, context.startedAt)
 
-        world.time = config.match.timeOfDay
         world.setStorm(false)
         world.isThundering = false
 
@@ -138,7 +138,7 @@ class GameManager(
         messages.broadcast("match.started")
         val heading = messages.raw("titles.match-start")
         val subheading = messages.raw("titles.match-start-subtitle", "points" to config.match.targetPoints)
-        for (player in Bukkit.getOnlinePlayers()) {
+        for (player in registry.players) {
             ui.title(player, heading, subheading, 4, 40, 10)
         }
         sidebar.refresh(context.state)
@@ -202,7 +202,7 @@ class GameManager(
                 "red_score" to scores.points(GameTeam.RED),
                 "blue_score" to scores.points(GameTeam.BLUE),
             )
-            for (player in Bukkit.getOnlinePlayers()) {
+            for (player in registry.players) {
                 ui.title(player, winner.coloredName, subtitle, 4, 80, 20)
             }
         } else {
@@ -216,8 +216,12 @@ class GameManager(
     private fun startCelebration() {
         val seconds = config.match.celebrationSeconds
         if (config.match.celebrationCreative) {
-            for (player in registry.onlineParticipants()) {
-                player.fullReset(GameMode.CREATIVE, playerAdapter)
+            for (player in registry.players) {
+                val session = registry.find(player) ?: continue
+                val wasDead = player.isDead
+                if (session.observer) teams.revealObserver(player)
+                player.fullReset(GameMode.CREATIVE)
+                if (wasDead) session.team?.let { player.teleport(arena.towerSpawn(it)) }
                 player.inventory.addItem(ItemStack(Material.TNT, 1), ItemStack(Material.FLINT_AND_STEEL, 1))
             }
         }
@@ -226,7 +230,7 @@ class GameManager(
             return
         }
         ui.showProgress(
-            Bukkit.getOnlinePlayers().toList(),
+            registry.players,
             messages.raw("bossbar.celebration"),
             1.0,
             UiAdapter.ProgressStyle.DANGER,
@@ -244,10 +248,13 @@ class GameManager(
         context.state = GameState.RESETTING
         val matchId = context.matchId
 
-        for (player in Bukkit.getOnlinePlayers()) {
+        for (player in registry.players) {
             val session = registry.find(player) ?: continue
-            if (session.observer) continue
-            player.fullReset(GameMode.ADVENTURE, playerAdapter)
+            if (session.observer) {
+                teams.returnObserver(player)
+                continue
+            }
+            player.fullReset(GameMode.ADVENTURE)
             player.teleport(arena.lobbySpawn)
         }
         messages.broadcast("reset.started")
@@ -255,7 +262,7 @@ class GameManager(
         val started = reset.restore(matchId, object : ResetStrategy.Callbacks {
             override fun onProgress(percent: Int, detail: String) {
                 ui.showProgress(
-                    Bukkit.getOnlinePlayers().toList(),
+                    registry.players,
                     messages.raw("bossbar.reset", "detail" to detail, "percent" to percent),
                     percent / 100.0,
                     UiAdapter.ProgressStyle.DANGER,
@@ -270,7 +277,8 @@ class GameManager(
                     "unit" to reset.activeStrategy().unit,
                     "millis" to millis,
                 )
-                if (config.match.autoRestart) openLobby() else context.state = GameState.LOBBY
+                waitingForAdmin = !config.match.autoRestart
+                openLobby()
             }
 
             override fun onFailure(reason: String) {
@@ -298,11 +306,7 @@ class GameManager(
         endTask = null
 
         when (previous) {
-            GameState.RUNNING, GameState.ENDING -> {
-                context.state = GameState.ENDING
-                beginReset()
-            }
-
+            GameState.RUNNING, GameState.ENDING -> beginReset()
             GameState.RESETTING -> Unit
             else -> openLobby()
         }
@@ -320,6 +324,7 @@ class GameManager(
         val result = buildResult(winner)
         matchRepository.closeMatch(context.matchId, result)
         statsRepository.applyMatch(result)
+        registry.clearRetained()
     }
 
     private fun buildResult(winner: GameTeam?) = MatchResult(
@@ -328,22 +333,24 @@ class GameManager(
         winner = winner,
         redPoints = scores.points(GameTeam.RED),
         bluePoints = scores.points(GameTeam.BLUE),
-        participants = GameTeam.entries.flatMap { team ->
-            registry.roster(team).map { session ->
-                MatchResult.Participant(
-                    uuid = session.uuid,
-                    name = session.name,
-                    team = team,
-                    points = session.points,
-                    kills = session.kills,
-                    deaths = session.deaths,
-                )
-            }
+        participants = registry.participants.mapNotNull { session ->
+            MatchResult.Participant(
+                uuid = session.uuid,
+                name = session.name,
+                team = session.team ?: return@mapNotNull null,
+                points = session.points,
+                kills = session.kills,
+                deaths = session.deaths,
+            )
         },
     )
 
     private fun tick() {
-        if (!arena.isReady) return
+        val world = arena.world ?: return
+        // The map keeps setting the clock back, so it is always morning.
+        world.fullTime = config.match.timeOfDay
+        // At most a second of block changes can be lost in a crash.
+        reset.flush()
         sidebar.refresh(context.state)
         if (context.state == GameState.LOBBY || context.state == GameState.COUNTDOWN) {
             teams.refreshReadyFlags()
@@ -360,7 +367,7 @@ class GameManager(
             val left = limit - elapsedSeconds
             val clock = "${left / 60}:${(left % 60).toString().padStart(2, '0')}"
             ui.showProgress(
-                Bukkit.getOnlinePlayers().toList(),
+                registry.players,
                 messages.raw("bossbar.time-left", "time" to clock),
                 left.toDouble() / limit,
                 UiAdapter.ProgressStyle.NEUTRAL,
@@ -376,7 +383,6 @@ class GameManager(
             val location = player.location
             if (location.world != world) continue
             if (location.y >= voidY || location.blockZ <= arena.lobbyRegion.maxZ) continue
-            // Spawn protection would absorb normal damage.
             player.health = 0.0
         }
     }

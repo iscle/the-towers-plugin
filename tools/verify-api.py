@@ -3,6 +3,7 @@
 
 Usage: verify-api.py <api.jar> <label> <classes-dir-or-plugin-jar>...
 """
+import os
 import re
 import subprocess
 import sys
@@ -14,6 +15,8 @@ METHOD = re.compile(r'//\s*(?:Interface)?Method\s+(org/bukkit/[\w$/]+)\.([\w$<>]
 FIELD = re.compile(r'//\s*Field\s+(org/bukkit/[\w$/]+)\.([\w$]+):')
 CLASSREF = re.compile(r'//\s*class\s+(org/bukkit/[\w$/]+)')
 HEADER = re.compile(r'^(?:public |final |abstract |static |)*(?:class|interface|enum)\s+([\w.$]+)(.*)\{', re.M)
+
+JAVAP = os.environ.get('JAVAP', 'javap')
 
 # Inherited from Object or Enum, so never declared by Bukkit.
 UNIVERSAL = {
@@ -51,13 +54,15 @@ def collect_references(sources, workdir):
     methods, fields, classes = set(), set(), set()
     files = plugin_classes(sources, workdir)
     for chunk in batched(files, 80):
-        out = subprocess.run(['javap', '-p', '-c'] + [str(p) for p in chunk],
+        out = subprocess.run([JAVAP, '-p', '-c'] + [str(p) for p in chunk],
                              capture_output=True, text=True).stdout
         methods.update(METHOD.findall(out))
         fields.update(FIELD.findall(out))
         classes.update(CLASSREF.findall(out))
     classes.update(o for o, _, _ in methods)
     classes.update(o for o, _ in fields)
+    if not classes:
+        sys.exit('Found no Bukkit references in %s' % ', '.join(sources))
     return methods, fields, classes
 
 
@@ -69,7 +74,7 @@ def build_index(jar):
     index = {}
     for chunk in batched(names, 250):
         out = subprocess.run(
-            ['javap', '-p', '-cp', jar] + [n.replace('/', '.') for n in chunk],
+            [JAVAP, '-p', '-cp', jar] + [n.replace('/', '.') for n in chunk],
             capture_output=True, text=True,
         ).stdout
         current = None

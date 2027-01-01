@@ -5,6 +5,7 @@ general:
   no-permission: "&cYou are not allowed to do that."
   players-only: "&cOnly players can run this command."
   unknown-subcommand: "&cUnknown subcommand. Try &f/towers help&c."
+  match-in-progress: "&cWait until the match is over and the map has been reset."
   world-not-loaded: "&cThe Towers world is not loaded; the plugin is idle."
 
 team:
@@ -49,10 +50,11 @@ reset:
   failed: "&cMap reset failed: <reason>"
 
 protection:
-  no-build-tower: "&cYou cannot build inside a tower."
+  no-build-spawn: "&cYou cannot change the other team's spawn."
+  no-build-scorebox: "&cYou cannot change your own scorebox."
   no-build-observer: "&cYou cannot build near the observer deck."
-  no-build-outside: "&cYou cannot build outside the arena."
-  no-break-container: "&cSupply chests cannot be broken."
+  no-build-lobby: "&cYou cannot build in the lobby."
+  no-break-chest: "&cYou cannot break the other team's chests."
   blacklisted: "&cThat block is not allowed here."
   enemy-armor: "&cYou cannot wear the other team's armour."
 

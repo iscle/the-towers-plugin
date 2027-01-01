@@ -3,12 +3,12 @@ package dev.iscle.thetowers.game
 import dev.iscle.thetowers.platform.UiAdapter
 import dev.iscle.thetowers.ui.Messages
 import dev.iscle.thetowers.util.Scheduler
-import org.bukkit.Bukkit
 import org.bukkit.Sound
 import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitTask
 
 class CountdownService(
+    private val registry: PlayerRegistry,
     private val messages: Messages,
     private val ui: UiAdapter,
     private val sounds: SoundPlayer,
@@ -36,7 +36,7 @@ class CountdownService(
     }
 
     private fun tick(secondsLeft: Int) {
-        val players: Collection<Player> = Bukkit.getOnlinePlayers().toList()
+        val players = registry.players
         ui.showProgress(
             players,
             messages.raw("bossbar.countdown", "seconds" to secondsLeft),

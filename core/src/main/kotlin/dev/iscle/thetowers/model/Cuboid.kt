@@ -16,6 +16,8 @@ data class Cuboid(
         require(minX <= maxX && minY <= maxY && minZ <= maxZ) { "Cuboid corners are not normalised" }
     }
 
+    val centerX: Double get() = (minX + maxX) / 2.0
+
     fun contains(x: Int, y: Int, z: Int): Boolean =
         x in minX..maxX && y in minY..maxY && z in minZ..maxZ
 

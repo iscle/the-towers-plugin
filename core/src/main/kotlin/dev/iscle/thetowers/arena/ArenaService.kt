@@ -10,6 +10,7 @@ import org.bukkit.World
 import org.bukkit.WorldCreator
 import org.bukkit.block.Block
 import java.io.File
+import kotlin.math.abs
 
 class ArenaService(private val config: TowersConfig) {
     /** Null while the world isn't loaded, including during a world swap. */
@@ -53,23 +54,28 @@ class ArenaService(private val config: TowersConfig) {
 
     fun scorebox(team: GameTeam): Cuboid = config.regions.scorebox.getValue(team)
     fun tower(team: GameTeam): Cuboid = config.regions.tower.getValue(team)
-    fun spawnChamber(team: GameTeam): Cuboid = config.regions.spawnChamber.getValue(team)
+
+    /** The quartz box around a scorebox, including its floor. */
+    fun scoreboxWalls(team: GameTeam): Cuboid = scorebox(team).let {
+        Cuboid(it.minX - 1, it.minY - 1, it.minZ - 1, it.maxX + 1, it.maxY, it.maxZ + 1)
+    }
 
     fun scoreboxOwnerAt(x: Int, y: Int, z: Int): GameTeam? =
         GameTeam.entries.firstOrNull { scorebox(it).contains(x, y, z) }
 
-    fun towerOwnerAt(x: Int, y: Int, z: Int): GameTeam? =
-        GameTeam.entries.firstOrNull { tower(it).contains(x, y, z) }
+    /** The spawn is the part of the tower below the scorebox. */
+    fun isInSpawn(team: GameTeam, block: Block): Boolean =
+        tower(team).contains(block) && block.y < scoreboxWalls(team).minY
 
     fun isInLobby(location: Location): Boolean =
         location.world == world && lobbyRegion.contains(location)
 
-    fun isManaged(x: Int, y: Int, z: Int): Boolean =
-        arenaRegion.contains(x, y, z) ||
-            lobbyRegion.contains(x, y, z) ||
-            observerDeck.contains(x, y, z)
-
-    fun isManaged(block: Block): Boolean = block.world == world && isManaged(block.x, block.y, block.z)
+    /** The team whose half of the map this is, or null on the centre line. */
+    fun sideAt(x: Int): GameTeam? {
+        val red = abs(x - tower(GameTeam.RED).centerX)
+        val blue = abs(x - tower(GameTeam.BLUE).centerX)
+        return if (red < blue) GameTeam.RED else if (blue < red) GameTeam.BLUE else null
+    }
 
     private fun SimpleLocation.toLocation(): Location =
         Location(requireWorld(), x, y, z, yaw, pitch)

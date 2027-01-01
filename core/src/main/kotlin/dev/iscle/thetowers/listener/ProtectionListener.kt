@@ -11,9 +11,9 @@ import org.bukkit.event.Listener
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.block.Action
-import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.ItemStack
 
@@ -33,25 +33,31 @@ class ProtectionListener(
             if (session.observer) event.isCancelled = true
             return
         }
-        // Number-key swaps don't show up in currentItem or cursor.
-        val swapped = if (event.click == ClickType.NUMBER_KEY) {
-            event.view.bottomInventory.getItem(event.hotbarButton)
-        } else {
-            null
-        }
-        if (isForeignArmor(event.currentItem, player) ||
-            isForeignArmor(event.cursor, player) ||
-            isForeignArmor(swapped, player)
-        ) {
+        if (isForeignArmor(armorAboutToBeWorn(event, player), player)) {
             event.isCancelled = true
             messages.send(player, "protection.enemy-armor")
+        }
+    }
+
+    /** The item that this click would put in an armor slot, if any. */
+    private fun armorAboutToBeWorn(event: InventoryClickEvent, player: Player): ItemStack? {
+        val inOwnInventory = event.view.type == InventoryType.CRAFTING
+        return when {
+            event.slotType == InventoryType.SlotType.ARMOR -> when (event.click.name) {
+                "NUMBER_KEY" -> player.inventory.getItem(event.hotbarButton)
+                "SWAP_OFFHAND" -> player.inventory.getItem(OFFHAND_SLOT)
+                else -> event.cursor
+            }
+            event.isShiftClick && inOwnInventory -> event.currentItem
+            else -> null
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     fun onInventoryDrag(event: InventoryDragEvent) {
         val player = event.whoClicked as? Player ?: return
-        if (event.newItems.values.none { isForeignArmor(it, player) }) return
+        if (event.view.type != InventoryType.CRAFTING) return
+        if (event.newItems.none { (slot, item) -> slot in ARMOR_SLOTS && isForeignArmor(item, player) }) return
         event.isCancelled = true
         messages.send(player, "protection.enemy-armor")
     }
@@ -76,5 +82,11 @@ class ProtectionListener(
         val owner = loadouts.teamOf(item) ?: return false
         val team = registry.find(player)?.team ?: return true
         return owner != team
+    }
+
+    private companion object {
+        // Raw slots of the player's own inventory screen.
+        val ARMOR_SLOTS = 5..8
+        const val OFFHAND_SLOT = 40
     }
 }

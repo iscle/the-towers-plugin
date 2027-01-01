@@ -34,9 +34,8 @@ class Mc1_13UiAdapter(private val plugin: Plugin) : UiAdapter {
         }
         current.progress = progress.coerceIn(0.0, 1.0)
         current.isVisible = true
-        for (player in players) {
-            if (!current.players.contains(player)) current.addPlayer(player)
-        }
+        for (player in current.players - players.toSet()) current.removePlayer(player)
+        for (player in players - current.players.toSet()) current.addPlayer(player)
     }
 
     override fun hideProgress() {

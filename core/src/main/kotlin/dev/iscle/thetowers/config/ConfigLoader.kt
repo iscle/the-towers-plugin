@@ -54,6 +54,7 @@ class ConfigLoader(private val logger: Logger) {
         foodItem = material(s.getString("food-item"), Material.BAKED_POTATO, "lobby.food-item"),
         foodAmount = s.getInt("food-amount", 64).coerceIn(0, 64),
         giveRuleBook = s.getBoolean("give-rule-book", true),
+        joinOnLogin = s.getBoolean("join-on-login", true),
     )
 
     private fun loadArena(s: ConfigurationSection) = TowersConfig.Arena(
@@ -69,7 +70,7 @@ class ConfigLoader(private val logger: Logger) {
                 z = (map["z"] as? Number)?.toDouble() ?: 0.0,
             )
         },
-        itemDespawnSeconds = s.getInt("item-despawn-seconds", 120).coerceAtLeast(0),
+        itemDespawnSeconds = s.getInt("item-despawn-seconds", 5).coerceAtLeast(0),
         voidY = s.getInt("void-y", 150),
     )
 
@@ -133,7 +134,6 @@ class ConfigLoader(private val logger: Logger) {
         observerDeck = cuboid(s.section("observer-deck")),
         scorebox = perTeam(s.section("scorebox")) { cuboid(it) },
         tower = perTeam(s.section("tower")) { cuboid(it) },
-        spawnChamber = perTeam(s.section("spawn-chamber")) { cuboid(it) },
     )
 
     private fun loadPads(s: ConfigurationSection) = TowersConfig.Pads(

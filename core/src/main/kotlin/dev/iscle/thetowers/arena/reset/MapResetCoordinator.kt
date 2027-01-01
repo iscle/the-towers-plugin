@@ -22,6 +22,9 @@ class MapResetCoordinator(
 ) {
     val isRunning: Boolean get() = swap.isRunning || rollback.isRunning
 
+    /** True while players are parked outside the arena world. */
+    val isSwappingWorld: Boolean get() = swap.isRunning
+
     fun activeStrategy(): ResetStrategy = when (config.reset.strategy) {
         ResetStrategyType.WORLD_SWAP -> swap
         ResetStrategyType.ROLLBACK -> rollback
@@ -83,7 +86,7 @@ class MapResetCoordinator(
 
     fun hasUnfinishedMatches(): Boolean = matchRepository.findUnrolledMatches().isNotEmpty()
 
-    fun recoverCrashedMatches() {
+    fun recoverCrashedMatches(onRestored: () -> Unit) {
         scheduler.async {
             val recovery = runCatching { rollback.loadRecoveryData() }
                 .onFailure { logger.severe("Could not read the crash journal: ${it.message}") }
@@ -94,29 +97,34 @@ class MapResetCoordinator(
                 val matchIds = recovery.keys.toList()
                 logger.warning("Found ${matchIds.size} match(es) that were never rolled back; recovering")
                 if (activeStrategy() === swap && swap.preconditionFailure() == null) {
-                    swap.onMatchStart(-1L)
+                    recovery.values.flatten().forEach { swap.markChanged(it.packed) }
                     val started = swap.restore(-1L, object : ResetStrategy.Callbacks {
                         override fun onComplete(restoredUnits: Int, millis: Long) {
                             matchIds.forEach(::closeMatch)
                             logger.info("Crash recovery restored $restoredUnits region file(s)")
+                            onRestored()
                         }
 
                         override fun onFailure(reason: String) {
                             logger.severe("Crash recovery swap failed ($reason); replaying the journal instead")
-                            applyJournalRecovery(recovery)
+                            applyJournalRecovery(recovery, onRestored)
                         }
                     })
                     if (started) return@sync
                 }
-                applyJournalRecovery(recovery)
+                applyJournalRecovery(recovery, onRestored)
             }
         }
     }
 
-    private fun applyJournalRecovery(recovery: Map<Long, List<BlockJournalRepository.Entry>>) {
+    private fun applyJournalRecovery(
+        recovery: Map<Long, List<BlockJournalRepository.Entry>>,
+        onRestored: () -> Unit,
+    ) {
         rollback.applyRecovery(recovery) { restored ->
             recovery.keys.forEach(::closeMatch)
             logger.info("Crash recovery restored $restored block(s)")
+            onRestored()
         }
     }
 }

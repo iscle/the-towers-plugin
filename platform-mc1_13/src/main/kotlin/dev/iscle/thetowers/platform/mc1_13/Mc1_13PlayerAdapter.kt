@@ -2,15 +2,11 @@ package dev.iscle.thetowers.platform.mc1_13
 
 import dev.iscle.thetowers.platform.PlayerAdapter
 import org.bukkit.GameMode
-import org.bukkit.attribute.Attribute
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.EquipmentSlot
 
 class Mc1_13PlayerAdapter : PlayerAdapter {
-    override fun maxHealth(player: Player): Double =
-        player.getAttribute(Attribute.MAX_HEALTH)?.value ?: 20.0
-
     override fun applySpectator(player: Player, others: Collection<Player>) {
         player.gameMode = GameMode.SPECTATOR
     }

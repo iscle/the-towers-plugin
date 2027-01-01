@@ -44,48 +44,38 @@ class PadListener(
     }
 
     private fun handlePlate(player: Player, block: Block) {
+        val readyTeam = GameTeam.entries.firstOrNull { block.matches(config.pads.ready.getValue(it)) }
+        if (readyTeam != null) {
+            // Fires repeatedly while the player stands on the plate, so never toggle.
+            if (registry.find(player)?.team == readyTeam) teams.setReady(player, true)
+            return
+        }
+        val action = plateAction(player, block) ?: return
+        if (claimTrigger(player)) action()
+    }
+
+    private fun plateAction(player: Player, block: Block): (() -> Unit)? {
         val pads = config.pads
         for (team in GameTeam.entries) {
-            if (block.matches(pads.ready.getValue(team))) {
-                val session = registry.find(player) ?: return
-                // Fires repeatedly while the player stands on the plate, so never toggle.
-                if (session.team == team) teams.setReady(player, true)
-                return
-            }
+            if (block.matches(pads.joinTeam.getValue(team))) return { teams.joinTeam(player, team) }
+            if (block.matches(pads.leaveTeam.getValue(team))) return { teams.leaveTeam(player) }
         }
-
-        if (!claimTrigger(player)) return
-
-        for (team in GameTeam.entries) {
-            if (block.matches(pads.joinTeam.getValue(team))) {
-                teams.joinTeam(player, team)
-                return
-            }
-            if (block.matches(pads.leaveTeam.getValue(team))) {
-                teams.leaveTeam(player)
-                return
-            }
-        }
-        if (block.matches(pads.joinObserver)) {
-            teams.joinObserver(player)
-            return
-        }
-        if (block.matches(pads.leaveObserver)) {
-            teams.leaveObserver(player)
-            return
-        }
-        if (block.matches(pads.ruleBook)) {
-            player.giveOrDrop(loadouts.ruleBook())
+        return when {
+            block.matches(pads.joinObserver) -> ({ teams.joinObserver(player) })
+            block.matches(pads.leaveObserver) -> ({ teams.leaveObserver(player) })
+            block.matches(pads.ruleBook) -> ({ player.giveOrDrop(loadouts.ruleBook()) })
+            else -> null
         }
     }
 
     private fun handleButton(player: Player, block: Block) {
-        if (!claimTrigger(player)) return
-        if (block.x == SPAWN_BUTTON_X && block.y == BUTTON_Y && block.z == BUTTON_Z) {
-            player.teleport(arena.hub)
-        } else if (block.x == MAP_BUTTON_X && block.y == BUTTON_Y && block.z == BUTTON_Z) {
-            player.teleport(arena.mapPreview)
+        val destination = when {
+            block.y != BUTTON_Y || block.z != BUTTON_Z -> return
+            block.x == SPAWN_BUTTON_X -> arena.hub
+            block.x == MAP_BUTTON_X -> arena.mapPreview
+            else -> return
         }
+        if (claimTrigger(player)) player.teleport(destination)
     }
 
     private fun claimTrigger(player: Player): Boolean {

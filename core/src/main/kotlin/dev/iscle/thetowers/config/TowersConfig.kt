@@ -46,6 +46,7 @@ data class TowersConfig(
         val foodItem: Material,
         val foodAmount: Int,
         val giveRuleBook: Boolean,
+        val joinOnLogin: Boolean,
     )
 
     data class Arena(
@@ -107,7 +108,6 @@ data class TowersConfig(
         val observerDeck: Cuboid,
         val scorebox: Map<GameTeam, Cuboid>,
         val tower: Map<GameTeam, Cuboid>,
-        val spawnChamber: Map<GameTeam, Cuboid>,
     )
 
     data class Pads(

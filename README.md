@@ -19,15 +19,10 @@ to Quijx and is not covered by this repository's licence.
 | Jar | Minecraft |
 | --- | --- |
 | `the-towers-<version>-mc1.7.10-1.12.2.jar` | 1.7.10 to 1.12.2 |
-| `the-towers-<version>-mc1.13+.jar` | 1.21.3 to 1.21.11 |
+| `the-towers-<version>-mc1.13+.jar` | 1.13.2 to 26.x |
 
-Known problems:
-
-- The second jar does not work on 1.13 to 1.21.1 yet, despite its name.
-- It also refuses to start on Minecraft 26.x.
-- On 1.7.10 matches work, but player statistics are not saved.
-- Joining the server clears a player's inventory and sends them to the lobby, so
-  don't add the plugin to a server with other game modes.
+Tested in game on 1.7.10, 1.12.2, 1.13.2, 1.16.5, 1.20.4, 1.21.4 and 26.1.2. On
+26.4.1 only starting up and resetting the map were tested.
 
 ## Installation
 
@@ -36,6 +31,11 @@ Known problems:
    directory, next to your main world. It can't be the main world itself.
 3. Start the server. The plugin loads the world and saves a clean copy of it to
    restore from.
+
+Players are sent to the lobby when they log in. If your server has other worlds,
+set `lobby.join-on-login: false` and let players use `/towers join` instead.
+Their inventory is put away when they enter the game and given back when they
+leave.
 
 If the map has already been played on, replace it with a clean copy before the
 first start. If you do it later, run `/towers template capture` afterwards.
@@ -46,15 +46,16 @@ Each team scores by jumping into the scorebox above the other team's spawn. The
 first team to 10 points wins. Everything works from the map's own pressure
 plates, so players never need a command.
 
-The plugin also enforces the rules from the map's book:
+The plugin also enforces the rules from the map's book. Players can't:
 
-- No building inside the towers or near the observer deck.
-- Supply chests can't be broken.
-- You can't wear the other team's armour.
+- change the other team's spawn, or the quartz around their own scorebox
+- break the chests on the other team's side
+- build near the observer deck
+- wear the other team's armour
 
-Building outside the arena and placing water or lava are blocked too.
+Everywhere else except the lobby, building is free.
 
-After a win, both teams get creative mode and TNT for 20 seconds, and then the
+After a win, everyone gets creative mode and TNT for 20 seconds, and then the
 map resets.
 
 ## Commands
@@ -64,7 +65,7 @@ The main command is `/towers`, or `/tt` for short.
 | Command | Description |
 | --- | --- |
 | `join [red\|blue]` | Join a team, or the smaller one if you don't pick |
-| `leave` | Go back to the lobby |
+| `leave` | Go back to the lobby, or leave the game if you are already there |
 | `observe` | Go to the observer deck |
 | `ready` | Toggle whether you are ready |
 | `status` | Show the match state and scores |
@@ -98,14 +99,12 @@ reloaded with `/towers reload`.
   loads it again. This is an exact restore, but it needs a second world to move
   players to in the meantime.
 - `ROLLBACK` undoes the recorded block changes without unloading the world. It
-  can miss changes that Bukkit has no event for.
+  can miss changes that Bukkit has no event for. On older versions, the map's
+  few custom fireworks also come back as plain ones if someone took them.
 - `AUTO`, the default, uses `WORLD_SWAP` when it can and `ROLLBACK` otherwise.
 
-`WORLD_SWAP` also brings back anything `/towers purge-legacy confirm` removed.
-To keep it removed, run `/towers template capture` right after the purge.
-
 If the server crashes during a match, the map is restored on the next start.
-With `ROLLBACK`, the last changes before the crash may be missed.
+With `ROLLBACK`, the last second before the crash may be missed.
 
 ## Building
 
@@ -114,7 +113,7 @@ With `ROLLBACK`, the last changes before the crash may be missed.
 ./gradlew checkAll   # tests, plus a check that the Bukkit API calls exist
 ```
 
-`checkAll` needs Python 3 and a JDK on the `PATH`.
+`checkAll` needs Python 3.
 
 | Module | Contents |
 | --- | --- |

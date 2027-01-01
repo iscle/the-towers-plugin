@@ -12,8 +12,6 @@ import java.util.UUID
 class Mc1_7PlayerAdapter : PlayerAdapter {
     private val spectating = HashSet<UUID>()
 
-    override fun maxHealth(player: Player): Double = player.maxHealth
-
     override fun applySpectator(player: Player, others: Collection<Player>) {
         spectating.add(player.uniqueId)
         player.gameMode = GameMode.ADVENTURE

@@ -2,7 +2,7 @@ package dev.iscle.thetowers.arena.reset
 
 import dev.iscle.thetowers.arena.ArenaService
 import dev.iscle.thetowers.config.TowersConfig
-import dev.iscle.thetowers.model.Cuboid
+import dev.iscle.thetowers.util.Positions
 import dev.iscle.thetowers.util.Scheduler
 import org.bukkit.Bukkit
 import org.bukkit.World
@@ -32,28 +32,25 @@ class WorldSwapStrategy(
     private val dirtyRegions = HashSet<RegionKey>(8)
     private var pendingReload: PendingReload? = null
 
-    override fun onMatchStart(matchId: Long) = resetDirtyRegions()
+    override fun onMatchStart(matchId: Long) = dirtyRegions.clear()
 
     override fun record(block: Block) = mark(block.x, block.z)
 
     override fun record(state: BlockState) = mark(state.x, state.z)
 
+    fun markChanged(packed: Long) = mark(Positions.unpackX(packed), Positions.unpackZ(packed))
+
     private fun mark(x: Int, z: Int) {
         dirtyRegions.add(RegionKey.ofBlock(x, z))
     }
 
-    private fun resetDirtyRegions() {
-        dirtyRegions.clear()
-        listOf(arena.arenaRegion, arena.lobbyRegion, arena.observerDeck).forEach(::markRegion)
-    }
-
-    private fun markRegion(region: Cuboid) {
-        for (rx in (region.minX shr 9)..(region.maxX shr 9)) {
-            for (rz in (region.minZ shr 9)..(region.maxZ shr 9)) {
-                dirtyRegions.add(RegionKey(rx, rz))
+    /** The regions of the map itself, which are always restored. */
+    private fun mapRegions(): List<RegionKey> =
+        listOf(arena.arenaRegion, arena.lobbyRegion, arena.observerDeck).flatMap { region ->
+            ((region.minX shr 9)..(region.maxX shr 9)).flatMap { x ->
+                ((region.minZ shr 9)..(region.maxZ shr 9)).map { z -> RegionKey(x, z) }
             }
         }
-    }
 
     fun preconditionFailure(): String? = when {
         !template.exists -> "no pristine world template has been captured (/towers template capture)"
@@ -78,7 +75,7 @@ class WorldSwapStrategy(
         val fallback = fallbackWorld() ?: return false
         val worldFolder = world.worldFolder
         val creator = WorldCreator(world.name).copy(world)
-        val regions = if (config.reset.swapOnlyDirtyRegions) dirtyRegions.toSet() else null
+        val regions = if (config.reset.swapOnlyDirtyRegions) dirtyRegions + mapRegions() else null
 
         isRunning = true
         val startedAt = System.nanoTime()
@@ -115,7 +112,7 @@ class WorldSwapStrategy(
                 callbacks.onProgress(70, "Reloading world")
                 val reloaded = reloadWorld(creator, parked)
                 isRunning = false
-                resetDirtyRegions()
+                dirtyRegions.clear()
                 if (reloaded == null) {
                     callbacks.onFailure("the world could not be loaded again")
                 } else {

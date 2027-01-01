@@ -17,6 +17,7 @@ import dev.iscle.thetowers.game.LoadoutService
 import dev.iscle.thetowers.game.MatchContext
 import dev.iscle.thetowers.game.PlayerRegistry
 import dev.iscle.thetowers.game.RespawnService
+import dev.iscle.thetowers.game.SavedPlayers
 import dev.iscle.thetowers.game.ScoreService
 import dev.iscle.thetowers.game.SoundPlayer
 import dev.iscle.thetowers.game.TeamService
@@ -42,6 +43,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.Listener
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import java.io.File
 
 /** Creates and wires up every service. */
 class TowersServices(
@@ -78,19 +80,22 @@ class TowersServices(
     )
     val legacyCleanup = LegacyCleanupService(config, arena, platform.blocks, logger)
 
-    val registry = PlayerRegistry()
+    val registry = PlayerRegistry().also { messages.audience = { it.players } }
+    private val savedPlayers = SavedPlayers(File(plugin.dataFolder, "players"))
     private val scores = ScoreService(config)
     private val loadouts = LoadoutService(config, platform.items, platform.players)
     val sidebar = SidebarService(config, registry, scores, messages, platform.sidebar)
-    val teams = TeamService(config, context, registry, arena, loadouts, sidebar, messages, platform.players)
-    private val respawns = RespawnService(
-        config, context, registry, arena, loadouts, messages, platform.players, scheduler,
+    val teams = TeamService(
+        config, context, registry, arena, loadouts, sidebar, messages, platform.players, savedPlayers,
     )
-    private val countdown = CountdownService(messages, platform.ui, SoundPlayer(), scheduler)
+    private val respawns = RespawnService(
+        config, context, registry, arena, loadouts, messages, scheduler,
+    )
+    private val countdown = CountdownService(registry, messages, platform.ui, SoundPlayer(), scheduler)
 
     val game = GameManager(
         config, context, arena, registry, teams, scores, respawns, countdown, reset,
-        itemSpawners, sidebar, platform.ui, platform.players, messages, matchRepository, statsRepository,
+        itemSpawners, sidebar, platform.ui, messages, matchRepository, statsRepository,
         scheduler, logger,
     )
 
@@ -98,19 +103,23 @@ class TowersServices(
     private val protectionListener =
         ProtectionListener(context, registry, loadouts, messages, platform.players)
 
+    val connections = ConnectionListener(
+        config, arena, registry, savedPlayers, teams, respawns, game, reset, sidebar, statsRepository, padListener,
+    )
+
     private val coreListeners: List<Listener> = listOf(
-        ConnectionListener(arena, registry, teams, respawns, game, sidebar, statsRepository, padListener),
+        connections,
         padListener,
         MovementListener(config, context, arena, registry, teams, game),
         CombatListener(config, context, arena, registry, game),
-        BuildListener(config, context, arena, registry, reset, platform.blocks, messages),
+        BuildListener(config, context, arena, registry, reset, containers, platform.blocks, messages),
         protectionListener,
         WorldListener(arena),
     )
 
     private val hooks = object : PlatformHooks {
         override fun onBlockWillChange(block: Block) {
-            if (context.isRecording && arena.isManaged(block)) reset.record(block)
+            if (context.isRecording && block.world == arena.world) reset.record(block)
         }
 
         override fun onBlocksWillChange(blocks: Collection<Block>) {

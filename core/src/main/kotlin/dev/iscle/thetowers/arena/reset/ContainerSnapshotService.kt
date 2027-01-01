@@ -7,7 +7,9 @@ import dev.iscle.thetowers.platform.ChunkAdapter
 import dev.iscle.thetowers.storage.ContainerBaselineRepository
 import dev.iscle.thetowers.util.Positions
 import dev.iscle.thetowers.util.Scheduler
-import org.bukkit.Material
+import dev.iscle.thetowers.util.getItems
+import dev.iscle.thetowers.util.setItems
+import org.bukkit.block.Block
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.inventory.ItemStack
 import java.util.logging.Logger
@@ -26,6 +28,9 @@ class ContainerSnapshotService(
 
     val isLoaded: Boolean get() = baseline.isNotEmpty()
     val size: Int get() = baseline.size
+
+    /** Whether the map came with a container here, as opposed to one that a player placed. */
+    fun isSupplyChest(block: Block): Boolean = Positions.pack(block) in baseline
 
     fun loadFromDatabase() {
         baseline = repository.loadAll().associate { it.packed to it.contents }
@@ -92,8 +97,10 @@ class ContainerSnapshotService(
             ).state
             if (!blocks.isContainer(state)) continue
             val inventory = blocks.inventoryOf(state) ?: continue
+            // Some of the map's fireworks can't be read back by older servers, so leave untouched chests alone.
+            if (serialize(inventory.contents).contentEquals(bytes)) continue
+            // The inventory is live; state.update() would put the looted contents back.
             inventory.contents = deserialize(bytes)
-            state.update(true, false)
             restored++
         }
         return restored
@@ -111,18 +118,14 @@ class ContainerSnapshotService(
 
     private fun serialize(contents: Array<ItemStack?>): ByteArray {
         val yaml = YamlConfiguration()
-        yaml.set("size", contents.size)
-        contents.forEachIndexed { index, item ->
-            if (item != null && item.type != Material.AIR) yaml.set("slot.$index", item)
-        }
+        yaml.setItems(contents)
         return yaml.saveToString().toByteArray(Charsets.UTF_8)
     }
 
     private fun deserialize(bytes: ByteArray): Array<ItemStack?> {
         val yaml = YamlConfiguration()
         yaml.loadFromString(String(bytes, Charsets.UTF_8))
-        val size = yaml.getInt("size")
-        return Array(size) { index -> yaml.getItemStack("slot.$index") }
+        return yaml.getItems()
     }
 
     private companion object {
