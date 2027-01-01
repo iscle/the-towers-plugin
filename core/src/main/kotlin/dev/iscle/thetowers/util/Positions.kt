@@ -1,7 +1,5 @@
 package dev.iscle.thetowers.util
 
-import org.bukkit.Location
-import org.bukkit.World
 import org.bukkit.block.Block
 
 /** Packs a block position into a Long: 26 bits x, 26 bits z, 12 bits y. */
@@ -27,9 +25,6 @@ object Positions {
     fun unpackX(packed: Long): Int = signExtend((packed shr X_SHIFT) and XZ_MASK, X_BITS)
     fun unpackZ(packed: Long): Int = signExtend((packed shr Z_SHIFT) and XZ_MASK, Z_BITS)
     fun unpackY(packed: Long): Int = ((packed shr Y_SHIFT) and Y_MASK).toInt() - Y_OFFSET
-
-    fun toLocation(world: World, packed: Long): Location =
-        Location(world, unpackX(packed).toDouble(), unpackY(packed).toDouble(), unpackZ(packed).toDouble())
 
     private fun signExtend(value: Long, bits: Int): Int {
         val shift = 64 - bits

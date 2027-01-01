@@ -11,10 +11,6 @@ class Mc1_7UiAdapter : UiAdapter {
         if (subtitle.isNotEmpty()) player.sendMessage(subtitle)
     }
 
-    override fun actionBar(player: Player, text: String) {
-        player.sendMessage(text)
-    }
-
     override fun showProgress(
         players: Collection<Player>,
         text: String,

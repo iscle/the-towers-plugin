@@ -3,6 +3,7 @@ package dev.iscle.thetowers.platform.mc1_13
 import dev.iscle.thetowers.platform.BlockAdapter
 import dev.iscle.thetowers.platform.BlockSnapshot
 import org.bukkit.Bukkit
+import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
@@ -47,7 +48,7 @@ class Mc1_13BlockAdapter : BlockAdapter {
         runCatching { Snapshot(Bukkit.createBlockData(raw), null) }.getOrNull()
 
     override fun clearBlock(block: Block) {
-        block.setType(org.bukkit.Material.AIR, false)
+        block.setType(Material.AIR, false)
     }
 
     override fun isContainer(state: BlockState): Boolean = state is Container

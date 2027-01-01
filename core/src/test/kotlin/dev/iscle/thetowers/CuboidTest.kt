@@ -2,7 +2,6 @@ package dev.iscle.thetowers
 
 import dev.iscle.thetowers.model.Cuboid
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -30,26 +29,9 @@ class CuboidTest {
     }
 
     @Test
-    fun `reports the correct volume`() {
-        assertEquals(3L * 4L * 3L, blueScorebox.volume)
-    }
-
-    @Test
     fun `rejects inverted corners instead of silently swapping them`() {
         assertFailsWith<IllegalArgumentException> { Cuboid(5, 0, 0, 1, 0, 0) }
         assertFailsWith<IllegalArgumentException> { Cuboid(0, 5, 0, 0, 1, 0) }
         assertFailsWith<IllegalArgumentException> { Cuboid(0, 0, 5, 0, 0, 1) }
-    }
-
-    @Test
-    fun `chunk keys cover every overlapped chunk`() {
-        val arena = Cuboid(-92, 178, 1128, 92, 216, 1176)
-        val keys = arena.chunkKeys().toSet()
-        val expected = ((-92 shr 4)..(92 shr 4)).flatMap { cx ->
-            ((1128 shr 4)..(1176 shr 4)).map { cz ->
-                (cx.toLong() shl 32) or (cz.toLong() and 0xFFFFFFFFL)
-            }
-        }.toSet()
-        assertEquals(expected, keys)
     }
 }

@@ -29,8 +29,7 @@ class Messages(private val plugin: Plugin) {
     }
 
     fun raw(path: String, vararg placeholders: Pair<String, Any?>): String {
-        val template = config.getString(path) ?: return path
-        var text = template
+        var text = config.getString(path) ?: return path
         for ((key, value) in placeholders) {
             text = text.replace("<$key>", value?.toString() ?: "")
         }
@@ -44,18 +43,10 @@ class Messages(private val plugin: Plugin) {
         sender.sendMessage(of(path, *placeholders))
     }
 
-    fun sendRaw(sender: CommandSender, text: String) {
-        sender.sendMessage(text)
-    }
-
     fun broadcast(path: String, vararg placeholders: Pair<String, Any?>) {
         val message = of(path, *placeholders)
         Bukkit.getOnlinePlayers().forEach { it.sendMessage(message) }
         Bukkit.getConsoleSender().sendMessage(message)
-    }
-
-    fun broadcastRaw(text: String) {
-        Bukkit.getOnlinePlayers().forEach { it.sendMessage(text) }
     }
 
     private fun colorize(text: String): String = ChatColor.translateAlternateColorCodes('&', text)

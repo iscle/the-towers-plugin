@@ -20,14 +20,12 @@ class Database(
     @Volatile
     private var open = false
 
-    val isOpen: Boolean get() = open
-
-    private val io: ThreadPoolExecutor = ThreadPoolExecutor(
-        1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue(),
-    ) { runnable -> Executors.defaultThreadFactory().newThread(runnable).apply {
-        name = "TheTowers-DB"
-        isDaemon = true
-    } }
+    private val io = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) { runnable ->
+        Executors.defaultThreadFactory().newThread(runnable).apply {
+            name = "TheTowers-DB"
+            isDaemon = true
+        }
+    }
 
     fun open() {
         dataFolder.mkdirs()
@@ -62,11 +60,6 @@ class Database(
         connection = null
     }
 
-    fun <T> withConnectionOrNull(block: (Connection) -> T): T? {
-        val conn = connection?.takeIf { open } ?: return null
-        return synchronized(conn) { block(conn) }
-    }
-
     /** Blocking. Synchronized because a JDBC connection isn't thread-safe. */
     fun <T> withConnection(block: (Connection) -> T): T {
         val conn = connection?.takeIf { open } ?: error("The Towers database is not open")
@@ -98,13 +91,6 @@ class Database(
                 t.printStackTrace()
             }
         }
-    }
-
-    fun flush(timeoutSeconds: Long = 10) {
-        if (!open) return
-        val latch = java.util.concurrent.CountDownLatch(1)
-        runCatching { io.execute { latch.countDown() } }.onFailure { return }
-        latch.await(timeoutSeconds, TimeUnit.SECONDS)
     }
 
     private fun migrate(): Unit = withConnection { conn ->

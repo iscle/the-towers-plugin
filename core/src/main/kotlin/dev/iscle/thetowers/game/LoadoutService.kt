@@ -68,13 +68,8 @@ class LoadoutService(
     }
 
     fun teamOf(item: ItemStack?): GameTeam? {
-        if (item == null) return null
         val lore = items.lore(item)
-        if (lore.isEmpty()) return null
-        for (team in GameTeam.entries) {
-            if (lore.contains(teamMarker(team))) return team
-        }
-        return null
+        return GameTeam.entries.firstOrNull { teamMarker(it) in lore }
     }
 
     /** Team gear is tagged through its lore, which works on every version. */

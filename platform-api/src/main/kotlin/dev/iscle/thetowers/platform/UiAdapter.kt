@@ -6,8 +6,6 @@ import org.bukkit.entity.Player
 interface UiAdapter {
     fun title(player: Player, title: String, subtitle: String, fadeIn: Int, stay: Int, fadeOut: Int)
 
-    fun actionBar(player: Player, text: String)
-
     fun showProgress(players: Collection<Player>, text: String, progress: Double, style: ProgressStyle)
 
     fun hideProgress()

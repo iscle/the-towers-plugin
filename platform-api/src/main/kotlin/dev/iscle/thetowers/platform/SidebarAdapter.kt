@@ -10,6 +10,4 @@ interface SidebarAdapter {
     fun clearLine(scoreboard: Scoreboard, objective: Objective, score: Int)
 
     fun hideNameTagsFromOthers(team: Team)
-
-    val maxPrefixLength: Int
 }

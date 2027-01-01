@@ -5,8 +5,6 @@ import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
 
 interface ItemAdapter {
-    fun makeUnbreakable(stack: ItemStack): ItemStack
-
     fun dyedLeather(material: Material, color: Color, displayName: String): ItemStack
 
     fun addProjectileProtection(stack: ItemStack, level: Int): ItemStack

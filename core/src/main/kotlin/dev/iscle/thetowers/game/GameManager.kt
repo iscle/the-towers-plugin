@@ -18,7 +18,6 @@ import dev.iscle.thetowers.util.Scheduler
 import dev.iscle.thetowers.util.fullReset
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
-import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -35,7 +34,6 @@ class GameManager(
     private val scores: ScoreService,
     private val respawns: RespawnService,
     private val countdown: CountdownService,
-    private val loadouts: LoadoutService,
     private val reset: MapResetCoordinator,
     private val itemSpawners: ItemSpawnerService,
     private val sidebar: SidebarService,
@@ -49,7 +47,9 @@ class GameManager(
 ) {
     private var tickTask: BukkitTask? = null
     private var endTask: BukkitTask? = null
-    private var elapsedSeconds: Int = 0
+    private var elapsedSeconds = 0
+    private var matchRecordClosed = true
+    private var lastMatchId = 0L
 
     val state: GameState get() = context.state
 
@@ -62,9 +62,7 @@ class GameManager(
     }
 
     fun disable() {
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
+        stopMatchTasks()
         tickTask?.cancel()
         endTask?.cancel()
         reset.flush()
@@ -180,8 +178,11 @@ class GameManager(
             it.deaths++
             it.sidebarDirty = true
         }
-        killer?.let { registry.find(it)?.apply { kills++; sidebarDirty = true } }
         if (killer != null) {
+            registry.find(killer)?.let {
+                it.kills++
+                it.sidebarDirty = true
+            }
             messages.broadcast("match.killed", "victim" to victim.name, "killer" to killer.name)
         } else {
             messages.broadcast("match.died", "victim" to victim.name)
@@ -191,10 +192,7 @@ class GameManager(
     fun endMatch(winner: GameTeam?) {
         if (context.state != GameState.RUNNING) return
         context.state = GameState.ENDING
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
-
+        stopMatchTasks()
         closeMatchRecord(winner)
 
         if (winner != null) {
@@ -242,11 +240,7 @@ class GameManager(
         if (reset.isRunning) return false
 
         if (context.state == GameState.RUNNING) closeMatchRecord(winner = null)
-
-        itemSpawners.stop()
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-
+        stopMatchTasks()
         context.state = GameState.RESETTING
         val matchId = context.matchId
 
@@ -299,9 +293,7 @@ class GameManager(
         if (previous == GameState.RUNNING || previous == GameState.COUNTDOWN) {
             messages.broadcast("match.aborted")
         }
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
+        stopMatchTasks()
         endTask?.cancel()
         endTask = null
 
@@ -316,6 +308,12 @@ class GameManager(
         }
     }
 
+    private fun stopMatchTasks() {
+        countdown.cancel(silent = true)
+        respawns.cancelAll()
+        itemSpawners.stop()
+    }
+
     private fun closeMatchRecord(winner: GameTeam?) {
         if (matchRecordClosed || context.matchId < 0) return
         matchRecordClosed = true
@@ -323,8 +321,6 @@ class GameManager(
         matchRepository.closeMatch(context.matchId, result)
         statsRepository.applyMatch(result)
     }
-
-    private var matchRecordClosed: Boolean = true
 
     private fun buildResult(winner: GameTeam?) = MatchResult(
         startedAt = context.startedAt,
@@ -377,7 +373,7 @@ class GameManager(
         val world = arena.world ?: return
         val voidY = config.arena.voidY
         for (player in registry.onlineParticipants()) {
-            val location: Location = player.location
+            val location = player.location
             if (location.world != world) continue
             if (location.y >= voidY || location.blockZ <= arena.lobbyRegion.maxZ) continue
             // Spawn protection would absorb normal damage.
@@ -392,8 +388,6 @@ class GameManager(
         lastMatchId = id
         return id
     }
-
-    private var lastMatchId: Long = 0L
 
     private companion object {
         const val SCORE_DEBOUNCE_MS = 1500L

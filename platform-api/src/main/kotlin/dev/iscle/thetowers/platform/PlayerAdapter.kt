@@ -13,7 +13,5 @@ interface PlayerAdapter {
 
     fun isSpectating(player: Player): Boolean
 
-    fun forceRespawn(player: Player)
-
     fun isMainHand(event: PlayerInteractEvent): Boolean
 }

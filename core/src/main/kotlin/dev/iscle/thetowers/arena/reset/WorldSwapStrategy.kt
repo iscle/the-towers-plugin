@@ -5,7 +5,6 @@ import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.model.Cuboid
 import dev.iscle.thetowers.util.Scheduler
 import org.bukkit.Bukkit
-import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.WorldCreator
 import org.bukkit.block.Block
@@ -31,11 +30,9 @@ class WorldSwapStrategy(
         private set
 
     private val dirtyRegions = HashSet<RegionKey>(8)
+    private var pendingReload: PendingReload? = null
 
-    override fun onMatchStart(matchId: Long) {
-        dirtyRegions.clear()
-        markManagedRegions()
-    }
+    override fun onMatchStart(matchId: Long) = resetDirtyRegions()
 
     override fun record(block: Block) = mark(block.x, block.z)
 
@@ -45,10 +42,9 @@ class WorldSwapStrategy(
         dirtyRegions.add(RegionKey.ofBlock(x, z))
     }
 
-    private fun markManagedRegions() {
-        for (region in listOf(arena.arenaRegion, arena.lobbyRegion, arena.observerDeck)) {
-            markRegion(region)
-        }
+    private fun resetDirtyRegions() {
+        dirtyRegions.clear()
+        listOf(arena.arenaRegion, arena.lobbyRegion, arena.observerDeck).forEach(::markRegion)
     }
 
     private fun markRegion(region: Cuboid) {
@@ -87,18 +83,17 @@ class WorldSwapStrategy(
         isRunning = true
         val startedAt = System.nanoTime()
         callbacks.onProgress(5, "Evacuating players")
-
         val parked = evacuate(world, fallback)
 
         callbacks.onProgress(20, "Unloading world")
         if (!Bukkit.unloadWorld(world, false)) {
             isRunning = false
-            val home = runCatching { arena.lobbySpawn }.getOrElse { world.spawnLocation }
-            parked.forEach { if (it.isOnline) it.teleport(home) }
+            sendBack(parked, world)
             callbacks.onFailure("the server refused to unload '${world.name}'")
             return false
         }
         arena.markWorldUnloaded()
+
         val copyDone = CountDownLatch(1)
         pendingReload = PendingReload(creator, parked, copyDone)
 
@@ -120,8 +115,7 @@ class WorldSwapStrategy(
                 callbacks.onProgress(70, "Reloading world")
                 val reloaded = reloadWorld(creator, parked)
                 isRunning = false
-                dirtyRegions.clear()
-                markManagedRegions()
+                resetDirtyRegions()
                 if (reloaded == null) {
                     callbacks.onFailure("the world could not be loaded again")
                 } else {
@@ -134,10 +128,8 @@ class WorldSwapStrategy(
         return true
     }
 
-    override fun cancel() = finishNow()
-
-    /** Completes an interrupted swap on shutdown so the world isn't left unloaded. */
-    fun finishNow() {
+    /** Finishes an interrupted swap so the world isn't left unloaded. */
+    override fun cancel() {
         val pending = pendingReload ?: return
         pendingReload = null
         logger.warning("World swap interrupted; waiting for the file copy and reloading '${pending.creator.name()}'")
@@ -147,14 +139,6 @@ class WorldSwapStrategy(
         reloadWorld(pending.creator, pending.parked)
         isRunning = false
     }
-
-    private class PendingReload(
-        val creator: WorldCreator,
-        val parked: List<Player>,
-        val copyDone: CountDownLatch,
-    )
-
-    private var pendingReload: PendingReload? = null
 
     @Suppress("DEPRECATION")
     private fun evacuate(world: World, fallback: World): List<Player> {
@@ -177,15 +161,13 @@ class WorldSwapStrategy(
             return null
         }
         arena.resolveWorld()
-        val destination: Location = runCatching { arena.lobbySpawn }.getOrElse { world.spawnLocation }
-        for (player in parked) {
-            if (player.isOnline) player.teleport(destination)
-        }
+        sendBack(parked, world)
         return world
     }
 
-    private companion object {
-        const val COPY_WAIT_SECONDS = 30L
+    private fun sendBack(parked: List<Player>, world: World) {
+        val destination = runCatching { arena.lobbySpawn }.getOrElse { world.spawnLocation }
+        parked.filter { it.isOnline }.forEach { it.teleport(destination) }
     }
 
     private fun fallbackWorld(): World? {
@@ -194,5 +176,15 @@ class WorldSwapStrategy(
             return Bukkit.getWorld(configured)?.takeIf { it.name != config.worldName }
         }
         return Bukkit.getWorlds().firstOrNull { it.name != config.worldName }
+    }
+
+    private class PendingReload(
+        val creator: WorldCreator,
+        val parked: List<Player>,
+        val copyDone: CountDownLatch,
+    )
+
+    private companion object {
+        const val COPY_WAIT_SECONDS = 30L
     }
 }

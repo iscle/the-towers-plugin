@@ -1,6 +1,5 @@
 package dev.iscle.thetowers.arena
 
-import dev.iscle.thetowers.config.BlockPos
 import dev.iscle.thetowers.config.SimpleLocation
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.model.Cuboid
@@ -56,29 +55,11 @@ class ArenaService(private val config: TowersConfig) {
     fun tower(team: GameTeam): Cuboid = config.regions.tower.getValue(team)
     fun spawnChamber(team: GameTeam): Cuboid = config.regions.spawnChamber.getValue(team)
 
-    fun scoreboxOwnerAt(x: Int, y: Int, z: Int): GameTeam? {
-        for (team in GameTeam.entries) {
-            if (scorebox(team).contains(x, y, z)) return team
-        }
-        return null
-    }
+    fun scoreboxOwnerAt(x: Int, y: Int, z: Int): GameTeam? =
+        GameTeam.entries.firstOrNull { scorebox(it).contains(x, y, z) }
 
-    fun towerOwnerAt(x: Int, y: Int, z: Int): GameTeam? {
-        for (team in GameTeam.entries) {
-            if (tower(team).contains(x, y, z)) return team
-        }
-        return null
-    }
-
-    fun spawnChamberOwnerAt(x: Int, y: Int, z: Int): GameTeam? {
-        for (team in GameTeam.entries) {
-            if (spawnChamber(team).contains(x, y, z)) return team
-        }
-        return null
-    }
-
-    fun isInArena(location: Location): Boolean =
-        location.world == world && arenaRegion.contains(location)
+    fun towerOwnerAt(x: Int, y: Int, z: Int): GameTeam? =
+        GameTeam.entries.firstOrNull { tower(it).contains(x, y, z) }
 
     fun isInLobby(location: Location): Boolean =
         location.world == world && lobbyRegion.contains(location)
@@ -89,11 +70,6 @@ class ArenaService(private val config: TowersConfig) {
             observerDeck.contains(x, y, z)
 
     fun isManaged(block: Block): Boolean = block.world == world && isManaged(block.x, block.y, block.z)
-
-    fun blockAt(pos: BlockPos): Block? = world?.getBlockAt(pos.x, pos.y, pos.z)
-
-    fun matchesPad(block: Block, pos: BlockPos): Boolean =
-        block.x == pos.x && block.y == pos.y && block.z == pos.z && block.world == world
 
     private fun SimpleLocation.toLocation(): Location =
         Location(requireWorld(), x, y, z, yaw, pitch)

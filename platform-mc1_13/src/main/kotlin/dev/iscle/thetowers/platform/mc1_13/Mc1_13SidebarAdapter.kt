@@ -7,8 +7,6 @@ import org.bukkit.scoreboard.Scoreboard
 import org.bukkit.scoreboard.Team
 
 class Mc1_13SidebarAdapter : SidebarAdapter {
-    override val maxPrefixLength: Int get() = 64
-
     private val entries = HashMap<Int, String>()
 
     override fun setLine(scoreboard: Scoreboard, objective: Objective, score: Int, text: String) {

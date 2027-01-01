@@ -18,8 +18,6 @@ class CountdownService(
     private var remaining: Int = 0
     private var total: Int = 0
 
-    val isRunning: Boolean get() = task != null
-
     fun start(seconds: Int, onFinish: () -> Unit) {
         cancel(silent = true)
         total = seconds

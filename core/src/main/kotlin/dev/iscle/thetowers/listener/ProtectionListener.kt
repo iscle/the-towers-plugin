@@ -1,6 +1,5 @@
 package dev.iscle.thetowers.listener
 
-import dev.iscle.thetowers.arena.ArenaService
 import dev.iscle.thetowers.game.LoadoutService
 import dev.iscle.thetowers.game.MatchContext
 import dev.iscle.thetowers.game.PlayerRegistry
@@ -20,7 +19,6 @@ import org.bukkit.inventory.ItemStack
 
 class ProtectionListener(
     private val context: MatchContext,
-    private val arena: ArenaService,
     private val registry: PlayerRegistry,
     private val loadouts: LoadoutService,
     private val messages: Messages,

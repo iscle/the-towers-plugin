@@ -8,8 +8,6 @@ import org.bukkit.scoreboard.Team
 
 /** Sidebar rows are limited to 16 characters, so the text goes in a team's prefix and suffix. */
 class Mc1_7SidebarAdapter : SidebarAdapter {
-    override val maxPrefixLength: Int get() = 16
-
     override fun setLine(scoreboard: Scoreboard, objective: Objective, score: Int, text: String) {
         val entry = entryKey(score)
         val team = scoreboard.getTeam(teamName(score)) ?: scoreboard.registerNewTeam(teamName(score))

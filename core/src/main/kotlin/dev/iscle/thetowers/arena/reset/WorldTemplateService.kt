@@ -65,22 +65,11 @@ class WorldTemplateService(
             val targetDir = File(target, folder)
             targetDir.mkdirs()
 
-            val wanted = sourceDir.listFiles { file -> file.isFile && file.name.endsWith(".mca") }.orEmpty()
-            for (file in wanted) {
-                val key = RegionKey.parse(file.name) ?: continue
-                if (regions != null && key !in regions) continue
-                Files.copy(
-                    file.toPath(),
-                    File(targetDir, file.name).toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
+            for (file in regionFiles(sourceDir, regions)) {
+                copyFile(file, File(targetDir, file.name))
                 written++
             }
-
-            val live = targetDir.listFiles { file -> file.isFile && file.name.endsWith(".mca") }.orEmpty()
-            for (file in live) {
-                val key = RegionKey.parse(file.name) ?: continue
-                if (regions != null && key !in regions) continue
+            for (file in regionFiles(targetDir, regions)) {
                 // Regions created during the match aren't in the template.
                 if (!File(sourceDir, file.name).exists()) {
                     file.delete()
@@ -91,15 +80,22 @@ class WorldTemplateService(
         if (config.reset.swapRestoreLevelDat) {
             val levelDat = File(templateDir, "level.dat")
             if (levelDat.isFile) {
-                Files.copy(
-                    levelDat.toPath(),
-                    File(target, "level.dat").toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
+                copyFile(levelDat, File(target, "level.dat"))
                 written++
             }
         }
         return written
+    }
+
+    /** The region files in [dir], limited to [wanted] unless it is null. */
+    private fun regionFiles(dir: File, wanted: Set<RegionKey>?): List<File> =
+        dir.listFiles().orEmpty().filter { file ->
+            val key = RegionKey.parse(file.name)
+            key != null && file.isFile && (wanted == null || key in wanted)
+        }
+
+    private fun copyFile(source: File, target: File) {
+        Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun copyTree(source: Path, target: Path) {

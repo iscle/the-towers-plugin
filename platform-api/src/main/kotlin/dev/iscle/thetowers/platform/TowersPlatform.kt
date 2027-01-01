@@ -6,8 +6,6 @@ import org.bukkit.event.Listener
 interface TowersPlatform {
     val name: String
 
-    val hasModernClient: Boolean
-
     val blocks: BlockAdapter
     val items: ItemAdapter
     val players: PlayerAdapter

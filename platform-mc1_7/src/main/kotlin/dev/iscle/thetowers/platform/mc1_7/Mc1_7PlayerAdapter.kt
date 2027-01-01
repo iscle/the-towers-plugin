@@ -6,10 +6,11 @@ import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
+import java.util.UUID
 
 @Suppress("DEPRECATION")
 class Mc1_7PlayerAdapter : PlayerAdapter {
-    private val spectating = HashSet<java.util.UUID>()
+    private val spectating = HashSet<UUID>()
 
     override fun maxHealth(player: Player): Double = player.maxHealth
 
@@ -36,10 +37,6 @@ class Mc1_7PlayerAdapter : PlayerAdapter {
     }
 
     override fun isSpectating(player: Player): Boolean = player.uniqueId in spectating
-
-    override fun forceRespawn(player: Player) {
-        if (player.isDead) player.spigot().respawn()
-    }
 
     // There is no off-hand before 1.9.
     override fun isMainHand(event: PlayerInteractEvent): Boolean = true

@@ -2,6 +2,7 @@ package dev.iscle.thetowers.platform
 
 import org.bukkit.block.Block
 import org.bukkit.entity.Player
+import org.bukkit.inventory.ItemStack
 
 /** Lets version-specific listeners call back into the game. */
 interface PlatformHooks {
@@ -11,7 +12,5 @@ interface PlatformHooks {
 
     fun shouldCancelItemPickup(player: Player): Boolean
 
-    fun isForeignTeamGear(player: Player, item: org.bukkit.inventory.ItemStack?): Boolean
-
-    fun denyWithMessage(player: Player, messageKey: String)
+    fun isForeignTeamGear(player: Player, item: ItemStack?): Boolean
 }

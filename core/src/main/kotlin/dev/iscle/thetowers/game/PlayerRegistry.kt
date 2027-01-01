@@ -38,10 +38,6 @@ class PlayerRegistry {
         return session
     }
 
-    fun hasRetained(player: Player): Boolean = player.uniqueId in retained
-
-    fun clearRetained() = retained.clear()
-
     fun find(player: Player): TowersPlayer? = sessions[player.uniqueId]
     fun find(uuid: UUID): TowersPlayer? = sessions[uuid]
 
@@ -68,13 +64,6 @@ class PlayerRegistry {
         session.team = null
         session.observer = true
         if (session !in observers) observers.add(session)
-    }
-
-    fun clearTeams() {
-        rosters.values.forEach { it.clear() }
-        observers.clear()
-        retained.clear()
-        sessions.values.forEach { it.resetToLobby() }
     }
 
     fun onlinePlayers(team: GameTeam): List<Player> =

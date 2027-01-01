@@ -38,6 +38,7 @@ class TowersCommand(
     private val scheduler: Scheduler,
     private val resetCoordinator: MapResetCoordinator,
     private val template: WorldTemplateService,
+    private val platformName: String,
     private val host: Host,
 ) : CommandExecutor, TabCompleter {
     interface Host {
@@ -213,7 +214,7 @@ class TowersCommand(
         listOf(
             "State" to context.state.name,
             "World" to (arena.world?.name ?: "not loaded"),
-            "Platform" to resetCoordinator.platformName,
+            "Platform" to platformName,
             "Reset strategy" to resetCoordinator.activeStrategy().id,
             "Red" to "${scores.points(GameTeam.RED)} pts / ${registry.size(GameTeam.RED)} players",
             "Blue" to "${scores.points(GameTeam.BLUE)} pts / ${registry.size(GameTeam.BLUE)} players",

@@ -12,6 +12,7 @@ import dev.iscle.thetowers.ui.SidebarService
 import dev.iscle.thetowers.util.fullReset
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
+import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.entity.Player
 import kotlin.math.abs
@@ -27,7 +28,6 @@ class TeamService(
     private val playerAdapter: PlayerAdapter,
 ) {
     var onReadyChanged: (() -> Unit)? = null
-
     var onMidMatchJoin: ((Player, GameTeam) -> Unit)? = null
 
     fun sendToLobby(player: Player) {
@@ -36,9 +36,7 @@ class TeamService(
         registry.setTeam(session, null)
         session.ready = false
         session.respawning = false
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.lobbySpawn)
-        loadouts.applyLobby(player)
+        enterLobby(player, arena.lobbySpawn)
         sidebar.updateNameTag(player)
         session.sidebarDirty = true
     }
@@ -71,7 +69,7 @@ class TeamService(
 
         when (context.state) {
             GameState.RUNNING -> onMidMatchJoin?.invoke(player, team)
-            else -> moveToReadyRoom(player, team)
+            else -> enterLobby(player, arena.readyRoom(team))
         }
         onReadyChanged?.invoke()
         return true
@@ -96,10 +94,7 @@ class TeamService(
 
     fun returnObserver(player: Player) {
         val session = registry.find(player) ?: return
-        if (!session.observer) return
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerSpawn)
-        loadouts.applyObserver(player, otherPlayers(player))
+        if (session.observer) enterObserverDeck(player)
     }
 
     fun joinObserver(player: Player) {
@@ -107,9 +102,7 @@ class TeamService(
         if (session.team != null) leaveTeam(player)
         registry.setObserver(session)
         session.ready = false
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerSpawn)
-        loadouts.applyObserver(player, otherPlayers(player))
+        enterObserverDeck(player)
         sidebar.updateNameTag(player)
         session.sidebarDirty = true
         messages.send(player, "observer.joined")
@@ -120,9 +113,7 @@ class TeamService(
         if (!session.observer) return
         registry.setTeam(session, null)
         playerAdapter.clearSpectator(player, otherPlayers(player))
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerExit)
-        loadouts.applyLobby(player)
+        enterLobby(player, arena.observerExit)
         sidebar.updateNameTag(player)
         messages.send(player, "observer.left")
     }
@@ -130,10 +121,16 @@ class TeamService(
     private fun otherPlayers(player: Player): Collection<Player> =
         Bukkit.getOnlinePlayers().filter { it.uniqueId != player.uniqueId }
 
-    fun moveToReadyRoom(player: Player, team: GameTeam) {
+    private fun enterLobby(player: Player, destination: Location) {
         player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.readyRoom(team))
+        player.teleport(destination)
         loadouts.applyLobby(player)
+    }
+
+    private fun enterObserverDeck(player: Player) {
+        player.fullReset(GameMode.ADVENTURE, playerAdapter)
+        player.teleport(arena.observerSpawn)
+        loadouts.applyObserver(player, otherPlayers(player))
     }
 
     fun setReady(player: Player, ready: Boolean) {
@@ -166,7 +163,7 @@ class TeamService(
             location.blockY in (pad.y - 1)..(pad.y + 1)
     }
 
-    fun isTeamReady(team: GameTeam): Boolean {
+    private fun isTeamReady(team: GameTeam): Boolean {
         val roster = registry.roster(team)
         if (roster.size < config.match.minPlayersPerTeam) return false
         return roster.any { it.ready }

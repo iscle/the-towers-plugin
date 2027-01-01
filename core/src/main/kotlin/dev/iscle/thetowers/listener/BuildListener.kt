@@ -11,6 +11,7 @@ import dev.iscle.thetowers.ui.Messages
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
 import org.bukkit.entity.Player
+import org.bukkit.event.Cancellable
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -42,63 +43,42 @@ class BuildListener(
 ) : Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPlace(event: BlockPlaceEvent) {
-        val block = event.blockPlaced
-        if (block.world != arena.world) return
-        if (!canBuild(event.player, block, placing = true)) {
-            event.isCancelled = true
-            return
+        if (checkBuild(event, event.player, event.blockPlaced, placing = true)) {
+            reset.record(event.blockReplacedState)
         }
-        if (context.isRecording) reset.record(event.blockReplacedState)
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onMultiPlace(event: BlockMultiPlaceEvent) {
-        if (event.blockPlaced.world != arena.world) return
-        if (!context.isRecording) return
+        if (event.blockPlaced.world != arena.world || !context.isRecording) return
         event.replacedBlockStates.forEach(reset::record)
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onBreak(event: BlockBreakEvent) {
-        val block = event.block
-        if (block.world != arena.world) return
-        if (!canBuild(event.player, block, placing = false)) {
-            event.isCancelled = true
-            return
-        }
-        if (context.isRecording) reset.record(block)
+        if (checkBuild(event, event.player, event.block, placing = false)) reset.record(event.block)
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onBucketEmpty(event: PlayerBucketEmptyEvent) {
         val block = event.blockClicked.getRelative(event.blockFace)
-        if (block.world != arena.world) return
         // The target block is still air, so check the bucket itself.
-        if (event.bucket in config.protection.blacklistedBlocks) {
+        if (block.world == arena.world && event.bucket in config.protection.blacklistedBlocks) {
             messages.send(event.player, "protection.blacklisted")
             event.isCancelled = true
             return
         }
-        if (!canBuild(event.player, block, placing = true)) {
-            event.isCancelled = true
-            return
-        }
-        if (context.isRecording) reset.record(block)
+        if (checkBuild(event, event.player, block, placing = true)) reset.record(block)
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onBucketFill(event: PlayerBucketFillEvent) {
         val block = event.blockClicked
-        if (block.world != arena.world) return
-        if (!canBuild(event.player, block, placing = false)) {
-            event.isCancelled = true
-            return
-        }
-        if (context.isRecording) reset.record(block)
+        if (checkBuild(event, event.player, block, placing = false)) reset.record(block)
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onEntityExplode(event: EntityExplodeEvent) = recordAll(event.blockList())
+    fun onEntityExplode(event: EntityExplodeEvent) = event.blockList().forEach(::recordIfManaged)
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onIgnite(event: BlockIgniteEvent) = recordIfManaged(event.block)
@@ -129,7 +109,6 @@ class BuildListener(
         recordPistonMove(blocks.pistonRetractBlocks(event), event.direction)
 
     private fun recordPistonMove(blocks: List<Block>, direction: BlockFace) {
-        if (!context.isRecording) return
         for (block in blocks) {
             recordIfManaged(block)
             recordIfManaged(block.getRelative(direction))
@@ -137,44 +116,36 @@ class BuildListener(
         }
     }
 
-    private fun recordAll(blocks: List<Block>) {
-        if (!context.isRecording) return
-        for (block in blocks) recordIfManaged(block)
+    private fun recordIfManaged(block: Block) {
+        if (context.isRecording && arena.isManaged(block)) reset.record(block)
     }
 
-    private fun recordIfManaged(block: Block) {
-        if (!context.isRecording) return
-        if (!arena.isManaged(block)) return
-        reset.record(block)
+    /** Cancels the event if the player can't build there. Returns true if the change should be recorded. */
+    private fun checkBuild(event: Cancellable, player: Player, block: Block, placing: Boolean): Boolean {
+        if (block.world != arena.world) return false
+        if (!canBuild(player, block, placing)) {
+            event.isCancelled = true
+            return false
+        }
+        return context.isRecording
     }
 
     private fun canBuild(player: Player, block: Block, placing: Boolean): Boolean {
         // Anything goes after a win, as long as the reset can undo it.
         if (context.state == GameState.ENDING) return arena.isManaged(block)
         if (player.hasPermission("towers.admin") && !context.isLive) return true
-        val session = registry.find(player)
-        if (session?.playing != true || !context.isLive) return false
+        if (!context.isLive || registry.find(player)?.playing != true) return false
 
-        if (config.protection.protectObserverDeck && arena.observerDeck.contains(block)) {
-            messages.send(player, "protection.no-build-observer")
-            return false
+        val rules = config.protection
+        val reason = when {
+            rules.protectObserverDeck && arena.observerDeck.contains(block) -> "protection.no-build-observer"
+            !arena.arenaRegion.contains(block) -> "protection.no-build-outside"
+            rules.protectTowers && arena.towerOwnerAt(block.x, block.y, block.z) != null -> "protection.no-build-tower"
+            !placing && rules.protectContainers && blocks.isContainer(block.state) -> "protection.no-break-container"
+            placing && block.type in rules.blacklistedBlocks -> "protection.blacklisted"
+            else -> return true
         }
-        if (block.world != arena.world || !arena.arenaRegion.contains(block)) {
-            messages.send(player, "protection.no-build-outside")
-            return false
-        }
-        if (config.protection.protectTowers && arena.towerOwnerAt(block.x, block.y, block.z) != null) {
-            messages.send(player, "protection.no-build-tower")
-            return false
-        }
-        if (!placing && config.protection.protectContainers && blocks.isContainer(block.state)) {
-            messages.send(player, "protection.no-break-container")
-            return false
-        }
-        if (placing && block.type in config.protection.blacklistedBlocks) {
-            messages.send(player, "protection.blacklisted")
-            return false
-        }
-        return true
+        messages.send(player, reason)
+        return false
     }
 }

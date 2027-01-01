@@ -117,7 +117,6 @@ data class TowersConfig(
         val joinObserver: BlockPos,
         val leaveObserver: BlockPos,
         val ruleBook: BlockPos,
-        val respawnFunnel: Map<GameTeam, BlockPos>,
     )
 }
 

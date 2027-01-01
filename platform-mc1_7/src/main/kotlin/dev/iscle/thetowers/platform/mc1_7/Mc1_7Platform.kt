@@ -13,8 +13,6 @@ import org.bukkit.event.Listener
 class Mc1_7Platform : TowersPlatform {
     override val name: String get() = "Minecraft 1.7.10-1.12.2"
 
-    override val hasModernClient: Boolean get() = false
-
     override val blocks: BlockAdapter = Mc1_7BlockAdapter()
     override val items: ItemAdapter = Mc1_7ItemAdapter()
     override val players: PlayerAdapter = Mc1_7PlayerAdapter()

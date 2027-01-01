@@ -22,8 +22,6 @@ class MapResetCoordinator(
 ) {
     val isRunning: Boolean get() = swap.isRunning || rollback.isRunning
 
-    var platformName: String = "unknown"
-
     fun activeStrategy(): ResetStrategy = when (config.reset.strategy) {
         ResetStrategyType.WORLD_SWAP -> swap
         ResetStrategyType.ROLLBACK -> rollback
@@ -66,9 +64,7 @@ class MapResetCoordinator(
             delegate.onComplete(restoredUnits, millis)
         }
 
-        override fun onFailure(reason: String) {
-            delegate.onFailure(reason)
-        }
+        override fun onFailure(reason: String) = delegate.onFailure(reason)
     }
 
     private fun closeMatch(matchId: Long) {
@@ -85,7 +81,7 @@ class MapResetCoordinator(
         rollback.cancel()
     }
 
-    fun hasUnfinishedMatches(): Boolean = rollback.unrolledMatches().isNotEmpty()
+    fun hasUnfinishedMatches(): Boolean = matchRepository.findUnrolledMatches().isNotEmpty()
 
     fun recoverCrashedMatches() {
         scheduler.async {

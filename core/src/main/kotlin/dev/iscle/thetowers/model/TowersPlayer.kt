@@ -7,20 +7,16 @@ class TowersPlayer(
     var name: String,
 ) {
     var team: GameTeam? = null
+    var observer = false
+    var ready = false
+    var respawning = false
 
-    var observer: Boolean = false
+    var points = 0
+    var kills = 0
+    var deaths = 0
+    var lastScoreAt = 0L
 
-    var ready: Boolean = false
-
-    var respawning: Boolean = false
-
-    var points: Int = 0
-    var kills: Int = 0
-    var deaths: Int = 0
-
-    var lastScoreAt: Long = 0L
-
-    var sidebarDirty: Boolean = true
+    var sidebarDirty = true
 
     val playing: Boolean get() = team != null && !observer
 
@@ -31,12 +27,5 @@ class TowersPlayer(
         lastScoreAt = 0L
         respawning = false
         sidebarDirty = true
-    }
-
-    fun resetToLobby() {
-        team = null
-        observer = false
-        ready = false
-        resetMatchState()
     }
 }

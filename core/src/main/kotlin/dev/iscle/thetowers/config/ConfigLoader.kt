@@ -7,15 +7,11 @@ import org.bukkit.Material
 import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.potion.PotionEffect
-import org.bukkit.potion.PotionEffectType
 import java.util.logging.Logger
 
 /** Reads config.yml, falling back to defaults for anything invalid. */
 class ConfigLoader(private val logger: Logger) {
     fun load(config: FileConfiguration): TowersConfig {
-        val locations = loadLocations(config.section("locations"))
-        val regions = loadRegions(config.section("regions"))
-        val pads = loadPads(config.section("pads"))
         return TowersConfig(
             worldName = config.getString("world", "The Towers")!!,
             autoLoadWorld = config.getBoolean("auto-load-world", true),
@@ -27,9 +23,9 @@ class ConfigLoader(private val logger: Logger) {
             protection = loadProtection(config.section("protection")),
             legacy = loadLegacy(config.section("legacy")),
             databaseFile = config.getString("database.file", "towers.db")!!,
-            locations = locations,
-            regions = regions,
-            pads = pads,
+            locations = loadLocations(config.section("locations")),
+            regions = loadRegions(config.section("regions")),
+            pads = loadPads(config.section("pads")),
         )
     }
 
@@ -61,9 +57,7 @@ class ConfigLoader(private val logger: Logger) {
     )
 
     private fun loadArena(s: ConfigurationSection) = TowersConfig.Arena(
-        itemSpawners = s.getMapList("item-spawners").mapNotNull { raw ->
-            @Suppress("UNCHECKED_CAST")
-            val map = raw as Map<Any?, Any?>
+        itemSpawners = s.getMapList("item-spawners").mapNotNull { map ->
             val item = material(map["item"]?.toString(), Material.AIR, "arena.item-spawners.item")
             if (item == Material.AIR) return@mapNotNull null
             TowersConfig.ItemSpawner(
@@ -111,20 +105,10 @@ class ConfigLoader(private val logger: Logger) {
     private fun loadLegacy(s: ConfigurationSection) = TowersConfig.Legacy(
         autoPurgeOnEnable = s.getBoolean("auto-purge-on-enable", false),
         purgeScoreboard = s.getBoolean("purge-scoreboard", true),
-        controlRooms = s.getMapList("control-rooms").mapNotNull { raw ->
-            @Suppress("UNCHECKED_CAST")
-            val map = raw as Map<Any?, Any?>
+        controlRooms = s.getMapList("control-rooms").mapNotNull { map ->
             val min = map["min"] as? Map<*, *> ?: return@mapNotNull null
             val max = map["max"] as? Map<*, *> ?: return@mapNotNull null
-            fun Map<*, *>.axis(key: String) = (this[key] as? Number)?.toInt() ?: 0
-            Cuboid(
-                minOf(min.axis("x"), max.axis("x")),
-                minOf(min.axis("y"), max.axis("y")),
-                minOf(min.axis("z"), max.axis("z")),
-                maxOf(min.axis("x"), max.axis("x")),
-                maxOf(min.axis("y"), max.axis("y")),
-                maxOf(min.axis("z"), max.axis("z")),
-            )
+            cuboid(blockPos(min), blockPos(max))
         },
         machinery = s.getStringList("machinery")
             .mapNotNull { Aliases.material(it) ?: warnMaterial(it, "legacy.machinery") }
@@ -159,7 +143,6 @@ class ConfigLoader(private val logger: Logger) {
         joinObserver = blockPos(s.section("join-observer")),
         leaveObserver = blockPos(s.section("leave-observer")),
         ruleBook = blockPos(s.section("rule-book")),
-        respawnFunnel = perTeam(s.section("respawn-funnel")) { blockPos(it) },
     )
 
     private fun <T> perTeam(s: ConfigurationSection, mapper: (ConfigurationSection) -> T): Map<GameTeam, T> =
@@ -175,22 +158,21 @@ class ConfigLoader(private val logger: Logger) {
 
     private fun blockPos(s: ConfigurationSection) = BlockPos(s.getInt("x"), s.getInt("y"), s.getInt("z"))
 
-    private fun cuboid(s: ConfigurationSection): Cuboid {
-        val min = s.section("min")
-        val max = s.section("max")
-        return Cuboid(
-            minOf(min.getInt("x"), max.getInt("x")),
-            minOf(min.getInt("y"), max.getInt("y")),
-            minOf(min.getInt("z"), max.getInt("z")),
-            maxOf(min.getInt("x"), max.getInt("x")),
-            maxOf(min.getInt("y"), max.getInt("y")),
-            maxOf(min.getInt("z"), max.getInt("z")),
-        )
+    private fun blockPos(map: Map<*, *>): BlockPos {
+        fun axis(key: String) = (map[key] as? Number)?.toInt() ?: 0
+        return BlockPos(axis("x"), axis("y"), axis("z"))
     }
+
+    private fun cuboid(s: ConfigurationSection) = cuboid(blockPos(s.section("min")), blockPos(s.section("max")))
+
+    private fun cuboid(a: BlockPos, b: BlockPos) = Cuboid(
+        minOf(a.x, b.x), minOf(a.y, b.y), minOf(a.z, b.z),
+        maxOf(a.x, b.x), maxOf(a.y, b.y), maxOf(a.z, b.z),
+    )
 
     private fun loadEffects(raw: List<Map<*, *>>): List<PotionEffect> = raw.mapNotNull { map ->
         val name = map["type"]?.toString() ?: return@mapNotNull null
-        val type = potionEffectType(name) ?: run {
+        val type = Aliases.potionEffect(name) ?: run {
             logger.warning("Unknown potion effect '$name' in respawn.effects; skipping")
             return@mapNotNull null
         }
@@ -198,8 +180,6 @@ class ConfigLoader(private val logger: Logger) {
         val amplifier = (map["amplifier"] as? Number)?.toInt() ?: 0
         PotionEffect(type, seconds * 20, amplifier, false)
     }
-
-    private fun potionEffectType(name: String): PotionEffectType? = Aliases.potionEffect(name)
 
     private fun material(raw: String?, fallback: Material, path: String): Material {
         if (raw == null) return fallback

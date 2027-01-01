@@ -23,10 +23,5 @@ class Mc1_13PlayerAdapter : PlayerAdapter {
 
     override fun isSpectating(player: Player): Boolean = player.gameMode == GameMode.SPECTATOR
 
-    @Suppress("DEPRECATION")
-    override fun forceRespawn(player: Player) {
-        if (player.isDead) player.spigot().respawn()
-    }
-
     override fun isMainHand(event: PlayerInteractEvent): Boolean = event.hand == EquipmentSlot.HAND
 }

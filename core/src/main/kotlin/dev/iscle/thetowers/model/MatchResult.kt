@@ -18,6 +18,4 @@ data class MatchResult(
         val kills: Int,
         val deaths: Int,
     )
-
-    val durationMillis: Long get() = endedAt - startedAt
 }

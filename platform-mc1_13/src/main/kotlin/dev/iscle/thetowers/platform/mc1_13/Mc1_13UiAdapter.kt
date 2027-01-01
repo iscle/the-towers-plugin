@@ -18,13 +18,6 @@ class Mc1_13UiAdapter(private val plugin: Plugin) : UiAdapter {
         player.sendTitle(title, subtitle, fadeIn, stay, fadeOut)
     }
 
-    override fun actionBar(player: Player, text: String) {
-        player.spigot().sendMessage(
-            net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
-            *net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text),
-        )
-    }
-
     override fun showProgress(
         players: Collection<Player>,
         text: String,

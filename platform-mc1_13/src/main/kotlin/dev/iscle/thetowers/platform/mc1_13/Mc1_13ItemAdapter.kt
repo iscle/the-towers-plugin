@@ -11,13 +11,6 @@ import org.bukkit.inventory.meta.LeatherArmorMeta
 
 @Suppress("DEPRECATION")
 class Mc1_13ItemAdapter : ItemAdapter {
-    override fun makeUnbreakable(stack: ItemStack): ItemStack {
-        val meta = stack.itemMeta ?: return stack
-        meta.isUnbreakable = true
-        stack.itemMeta = meta
-        return stack
-    }
-
     override fun dyedLeather(material: Material, color: Color, displayName: String): ItemStack {
         val stack = ItemStack(material)
         val meta = stack.itemMeta ?: return stack
