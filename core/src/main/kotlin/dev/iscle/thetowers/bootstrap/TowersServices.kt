@@ -43,16 +43,7 @@ import org.bukkit.event.Listener
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
 
-/**
- * The composition root: every object the plugin needs, wired by constructor.
- *
- * Deliberately hand-written rather than a DI container. The graph is small and
- * fixed, a container would add reflection and a runtime dependency, and the
- * one framework worth using here ships Java 11 bytecode - which a 1.7.10
- * server cannot load.
- *
- * Reading this file top to bottom is the same as reading the dependency graph.
- */
+/** Creates and wires up every service. */
 class TowersServices(
     plugin: Plugin,
     val config: TowersConfig,
@@ -65,14 +56,12 @@ class TowersServices(
     val scheduler = Scheduler(plugin)
     val context = MatchContext()
 
-    // ------------------------------------------------------------- storage
     val database = Database(plugin.dataFolder, config.databaseFile, logger)
     private val matchRepository = MatchRepository(database)
     val statsRepository = PlayerStatsRepository(database)
     private val journalRepository = BlockJournalRepository(database)
     private val baselineRepository = ContainerBaselineRepository(database)
 
-    // --------------------------------------------------------------- arena
     val arena = ArenaService(config)
     val itemSpawners = ItemSpawnerService(config, arena, scheduler)
     private val journal = BlockJournal(platform.blocks, journalRepository, config.reset.crashSafeJournal)
@@ -86,10 +75,9 @@ class TowersServices(
     )
     val reset = MapResetCoordinator(
         config, swapStrategy, rollbackStrategy, journal, journalRepository, matchRepository, scheduler, logger,
-    ).apply { platformName = platform.name }
+    )
     val legacyCleanup = LegacyCleanupService(config, arena, platform.blocks, logger)
 
-    // ---------------------------------------------------------------- game
     val registry = PlayerRegistry()
     private val scores = ScoreService(config)
     private val loadouts = LoadoutService(config, platform.items, platform.players)
@@ -101,15 +89,14 @@ class TowersServices(
     private val countdown = CountdownService(messages, platform.ui, SoundPlayer(), scheduler)
 
     val game = GameManager(
-        config, context, arena, registry, teams, scores, respawns, countdown, loadouts, reset,
+        config, context, arena, registry, teams, scores, respawns, countdown, reset,
         itemSpawners, sidebar, platform.ui, platform.players, messages, matchRepository, statsRepository,
         scheduler, logger,
     )
 
-    // ----------------------------------------------------------- listeners
     private val padListener = PadListener(config, arena, registry, teams, loadouts, platform.players)
     private val protectionListener =
-        ProtectionListener(context, arena, registry, loadouts, messages, platform.players)
+        ProtectionListener(context, registry, loadouts, messages, platform.players)
 
     private val coreListeners: List<Listener> = listOf(
         ConnectionListener(arena, registry, teams, respawns, game, sidebar, statsRepository, padListener),
@@ -121,16 +108,9 @@ class TowersServices(
         WorldListener(arena),
     )
 
-    /**
-     * Bridges the platform's version-specific listeners back into the game.
-     *
-     * Platform modules never import game logic; they report through this.
-     */
     private val hooks = object : PlatformHooks {
         override fun onBlockWillChange(block: Block) {
-            if (!context.isRecording) return
-            if (!arena.isManaged(block)) return
-            reset.record(block)
+            if (context.isRecording && arena.isManaged(block)) reset.record(block)
         }
 
         override fun onBlocksWillChange(blocks: Collection<Block>) {
@@ -140,20 +120,14 @@ class TowersServices(
         override fun shouldCancelItemPickup(player: Player): Boolean =
             platform.players.isSpectating(player)
 
-        override fun isForeignTeamGear(player: Player, item: ItemStack?): Boolean {
-            val owner = loadouts.teamOf(item) ?: return false
-            return owner != registry.find(player)?.team
-        }
-
-        override fun denyWithMessage(player: Player, messageKey: String) {
-            messages.send(player, messageKey)
-        }
+        override fun isForeignTeamGear(player: Player, item: ItemStack?): Boolean =
+            protectionListener.isForeignArmor(item, player)
     }
 
     val listeners: List<Listener> get() = coreListeners + platform.versionListeners(hooks)
 
     val command = TowersCommand(
         config, context, arena, registry, teams, scores, game, containers, legacyCleanup,
-        statsRepository, messages, scheduler, reset, worldTemplate, host,
+        statsRepository, messages, scheduler, reset, worldTemplate, platform.name, host,
     )
 }

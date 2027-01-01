@@ -1,7 +1,6 @@
 dependencies {
     api(project(":platform-api"))
-    // Deliberately the *oldest* API: anything newer must go through
-    // platform-api, and compiling against 1.7.10 is what enforces that.
+    // The oldest API, so that anything newer has to go through platform-api.
     compileOnly(rootProject.extra["mc1_7Api"] as String)
     implementation(kotlin("stdlib"))
     implementation("org.xerial:sqlite-jdbc:3.45.3.0")

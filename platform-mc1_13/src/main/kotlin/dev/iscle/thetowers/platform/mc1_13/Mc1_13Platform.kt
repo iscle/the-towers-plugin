@@ -12,12 +12,8 @@ import org.bukkit.Chunk
 import org.bukkit.event.Listener
 import org.bukkit.plugin.Plugin
 
-/** Minecraft 1.13 and later. */
 class Mc1_13Platform(private val plugin: Plugin) : TowersPlatform {
-
     override val name: String get() = "Minecraft 1.13+"
-
-    override val hasModernClient: Boolean get() = true
 
     override val blocks: BlockAdapter = Mc1_13BlockAdapter()
     override val items: ItemAdapter = Mc1_13ItemAdapter()

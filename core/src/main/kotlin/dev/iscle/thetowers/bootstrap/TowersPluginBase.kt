@@ -8,38 +8,17 @@ import dev.iscle.thetowers.ui.Messages
 import org.bukkit.Bukkit
 import org.bukkit.plugin.java.JavaPlugin
 
-/**
- * The Towers - gameplay engine and map restore for the classic 2013 PvP map.
- *
- * The original map drove everything from ~120 command blocks on always-on
- * redstone clocks, and had no way to undo the damage a match did. This plugin
- * replaces that with event-driven logic, and restores the map afterwards by
- * copying the pristine region files back over the live ones.
- *
- * Everything the Minecraft versions disagree on sits behind `platform-api`.
- * A subclass supplies the one implementation its jar was built for; there is
- * no runtime branching, because each jar only ever contains one.
- */
+/** Plugin entry point shared by both jars. */
 abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
-
     private var services: TowersServices? = null
     private var messages: Messages? = null
 
-    /** The platform implementation bundled in this jar. */
     protected abstract fun createPlatform(): TowersPlatform
 
-    /**
-     * Minecraft minor versions this jar is built for, e.g. `7..12`.
-     *
-     * Checked on enable so that installing the wrong jar produces one clear
-     * line in the log rather than a `NoSuchMethodError` twenty seconds later.
-     */
     protected abstract val supportedVersions: IntRange
 
-    /** How that range reads to a human, e.g. "1.7.10 - 1.12.2". */
     protected abstract val supportedVersionsLabel: String
 
-    /** File name of the jar to use instead, mentioned when the check fails. */
     protected abstract val otherVariant: String
 
     final override fun onEnable() {
@@ -93,9 +72,6 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         logger.info("The Towers disabled")
     }
 
-    /**
-     * @return false when this jar does not match the server it was dropped on.
-     */
     private fun checkServerVersion(): Boolean {
         val raw = Bukkit.getBukkitVersion()
         val minor = Regex("""^\d+\.(\d+)""").find(raw)?.groupValues?.get(1)?.toIntOrNull()
@@ -111,16 +87,6 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         return false
     }
 
-    // ------------------------------------------------------ TowersCommand.Host
-
-    /**
-     * Flushes the world to disk before copying it.
-     *
-     * The template is a copy of the *files*, so it is only correct if the
-     * files match the world the server has in memory - hence the explicit
-     * save, and the auto-save pause that stops the server writing underneath
-     * the copy.
-     */
     final override fun captureWorldTemplate(onDone: (Boolean) -> Unit) {
         val services = services ?: return onDone(false)
         val scheduler = services.scheduler
@@ -128,6 +94,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
             val world = services.arena.world ?: return@ensureSync onDone(false)
             val autoSave = world.isAutoSave
             world.isAutoSave = false
+            // The template is a copy of the files, so flush the world first.
             world.save()
             val folder = world.worldFolder
 
@@ -147,8 +114,6 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         logger.info("Reloaded messages.yml (restart the server to apply config.yml geometry changes)")
     }
 
-    // ------------------------------------------------------------- bootstrap
-
     private fun resolveArenaWorld(services: TowersServices, config: TowersConfig): Boolean {
         val arena = services.arena
         if (arena.resolveWorld() != null) return true
@@ -162,13 +127,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
             .onFailure { logger.severe("Could not open the database: ${it.message}") }
             .isSuccess
 
-    /**
-     * Registers players who were already online.
-     *
-     * On a `/reload` or a hot install, `PlayerJoinEvent` never fires for them,
-     * and every protection in the plugin keys off having a session - so
-     * without this they would be invisible to the game and unprotected.
-     */
+    /** PlayerJoinEvent doesn't fire for players who are online during a /reload. */
     private fun adoptOnlinePlayers(services: TowersServices) {
         val online = server.onlinePlayers
         if (online.isEmpty()) return
@@ -181,10 +140,6 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         }
     }
 
-    /**
-     * Everything that needs the world: the container baseline, the pristine
-     * template and crash recovery.
-     */
     private fun bootstrapWorldState(services: TowersServices, config: TowersConfig) {
         val scheduler = services.scheduler
         val containers = services.containers
@@ -192,8 +147,6 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
         scheduler.async {
             runCatching { containers.loadFromDatabase() }
                 .onFailure { logger.warning("Could not read the container baseline: ${it.message}") }
-            // Whether a previous run crashed decides the order of everything
-            // below, so it is read first - and off the main thread.
             val crashed = runCatching { services.reset.hasUnfinishedMatches() }.getOrDefault(false)
 
             scheduler.sync {
@@ -204,8 +157,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
                 if (config.legacy.autoPurgeOnEnable) services.legacyCleanup.purge(dryRun = false)
 
                 if (crashed) {
-                    // Recover first: capturing a template now would enshrine
-                    // the damage from the match the server died in.
+                    // Recover first, or the template would capture the damaged map.
                     services.reset.recoverCrashedMatches()
                     return@sync
                 }

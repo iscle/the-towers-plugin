@@ -23,7 +23,6 @@ import org.bukkit.command.CommandSender
 import org.bukkit.command.TabCompleter
 import org.bukkit.entity.Player
 
-/** Single entry point for `/towers`. */
 class TowersCommand(
     private val config: TowersConfig,
     private val context: MatchContext,
@@ -39,20 +38,12 @@ class TowersCommand(
     private val scheduler: Scheduler,
     private val resetCoordinator: MapResetCoordinator,
     private val template: WorldTemplateService,
+    private val platformName: String,
     private val host: Host,
 ) : CommandExecutor, TabCompleter {
-
-    /**
-     * The few things only the bootstrap plugin can do.
-     *
-     * Keeps `core` free of any dependency on the concrete `JavaPlugin`, which
-     * lives in a module compiled after this one.
-     */
     interface Host {
-        /** Saves the world, then copies it into the pristine template. */
         fun captureWorldTemplate(onDone: (Boolean) -> Unit)
 
-        /** Re-reads `messages.yml`. */
         fun reloadMessages()
     }
 
@@ -82,8 +73,6 @@ class TowersCommand(
         return true
     }
 
-    // -------------------------------------------------------------- player
-
     private fun join(player: Player, raw: String?) {
         teams.joinTeam(player, raw?.let { GameTeam.byId(it) })
     }
@@ -104,9 +93,8 @@ class TowersCommand(
             return
         }
         scheduler.async {
-            // Resolving an offline name can hit Mojang's API, so it stays off
-            // the main thread.
             @Suppress("DEPRECATION")
+            // Looking up an offline player can call Mojang's API.
             val uuid = online?.uniqueId ?: Bukkit.getOfflinePlayer(name!!).uniqueId
             val found = stats.find(uuid)
             scheduler.sync {
@@ -143,8 +131,6 @@ class TowersCommand(
             }
         }
     }
-
-    // --------------------------------------------------------------- admin
 
     private fun start(sender: CommandSender) {
         if (!game.startMatch()) messages.send(sender, "match.already-running")
@@ -223,14 +209,12 @@ class TowersCommand(
         sender.sendMessage("${ChatColor.GREEN}Configuration reloaded.")
     }
 
-    // ---------------------------------------------------------------- output
-
     private fun status(sender: CommandSender) {
         sender.sendMessage("${ChatColor.AQUA}The Towers")
         listOf(
             "State" to context.state.name,
             "World" to (arena.world?.name ?: "not loaded"),
-            "Platform" to resetCoordinator.platformName,
+            "Platform" to platformName,
             "Reset strategy" to resetCoordinator.activeStrategy().id,
             "Red" to "${scores.points(GameTeam.RED)} pts / ${registry.size(GameTeam.RED)} players",
             "Blue" to "${scores.points(GameTeam.BLUE)} pts / ${registry.size(GameTeam.BLUE)} players",
@@ -252,8 +236,6 @@ class TowersCommand(
 
     private fun line(usage: String, description: String): String =
         "${ChatColor.WHITE}/towers $usage${ChatColor.GRAY} - $description"
-
-    // ------------------------------------------------------------- plumbing
 
     private inline fun playerOnly(sender: CommandSender, action: (Player) -> Unit) {
         val player = sender as? Player ?: run { messages.send(sender, "general.players-only"); return }

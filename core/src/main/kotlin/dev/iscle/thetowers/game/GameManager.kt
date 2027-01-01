@@ -18,18 +18,13 @@ import dev.iscle.thetowers.util.Scheduler
 import dev.iscle.thetowers.util.fullReset
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
-import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.scheduler.BukkitTask
 import java.util.logging.Logger
 
-/**
- * The match state machine, and the plugin's only writer of [MatchContext].
- *
- * Lifecycle: LOBBY -> COUNTDOWN -> RUNNING -> ENDING -> RESETTING -> LOBBY.
- */
+/** Runs the match: LOBBY, COUNTDOWN, RUNNING, ENDING, RESETTING and back to LOBBY. */
 class GameManager(
     private val config: TowersConfig,
     private val context: MatchContext,
@@ -39,7 +34,6 @@ class GameManager(
     private val scores: ScoreService,
     private val respawns: RespawnService,
     private val countdown: CountdownService,
-    private val loadouts: LoadoutService,
     private val reset: MapResetCoordinator,
     private val itemSpawners: ItemSpawnerService,
     private val sidebar: SidebarService,
@@ -53,35 +47,30 @@ class GameManager(
 ) {
     private var tickTask: BukkitTask? = null
     private var endTask: BukkitTask? = null
-    private var elapsedSeconds: Int = 0
+    private var elapsedSeconds = 0
+    private var matchRecordClosed = true
+    private var lastMatchId = 0L
 
     val state: GameState get() = context.state
 
-    // ------------------------------------------------------------- lifecycle
-
     fun enable() {
         teams.onReadyChanged = ::evaluateReadiness
-        // Deliberately the delayed path: an instant deploy would make
-        // leave-and-rejoin faster than dying.
+        // Goes through the respawn delay so rejoining is no faster than dying.
         teams.onMidMatchJoin = { player, team -> respawns.scheduleDeploy(player, team) }
         tickTask = scheduler.syncTimer(20L, 20L, ::tick)
         openLobby()
     }
 
     fun disable() {
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
+        stopMatchTasks()
         tickTask?.cancel()
         endTask?.cancel()
         reset.flush()
-        // Also brings the world back if a swap was mid-flight.
         reset.cancel()
         ui.dispose()
         sidebar.detachAll()
     }
 
-    /** Puts the map back in "waiting for players" mode. */
     fun openLobby() {
         context.state = if (arena.isReady) GameState.LOBBY else GameState.IDLE
         context.matchId = -1L
@@ -93,18 +82,12 @@ class GameManager(
         for (player in Bukkit.getOnlinePlayers()) {
             val session = registry.find(player) ?: continue
             session.resetMatchState()
-            // Observers keep their role, but a world swap moved them out of
-            // the deck, so they have to be put back.
             if (session.observer) teams.returnObserver(player) else teams.sendToLobby(player)
         }
     }
 
-    // --------------------------------------------------------------- countdown
-
-    /** Called when a roster changes in a way that can affect readiness. */
     fun onRosterChanged() = evaluateReadiness()
 
-    /** Starts the countdown when both teams are ready and [config] allows it. */
     private fun evaluateReadiness() {
         if (!config.match.autoStart) return
         when (context.state) {
@@ -124,8 +107,6 @@ class GameManager(
         return true
     }
 
-    // ------------------------------------------------------------------ match
-
     fun startMatch(): Boolean {
         if (context.state != GameState.LOBBY && context.state != GameState.COUNTDOWN) return false
         val world = arena.world ?: return false
@@ -137,8 +118,6 @@ class GameManager(
         context.state = GameState.RUNNING
         matchRecordClosed = false
 
-        // The id is minted locally so the journal has one from tick zero; the
-        // row itself is written asynchronously.
         val matchId = nextMatchId()
         context.matchId = matchId
         reset.onMatchStart(matchId)
@@ -166,16 +145,11 @@ class GameManager(
         return true
     }
 
-    /**
-     * Called by the movement listener when [player] is inside a scorebox.
-     *
-     * Returns true when the visit actually counted.
-     */
+    /** Returns true if the player scored. */
     fun handleScoreboxEntry(player: Player, boxOwner: GameTeam): Boolean {
         if (!context.isLive) return false
         val session = registry.find(player) ?: return false
         val team = session.team ?: return false
-        // You score in the *enemy's* scorebox, never your own.
         if (team == boxOwner) return false
         val now = System.currentTimeMillis()
         if (now - session.lastScoreAt < SCORE_DEBOUNCE_MS) return false
@@ -190,13 +164,8 @@ class GameManager(
         if (scores.hasWon(team)) {
             endMatch(team)
         } else {
-            // Straight back to your own tower, keeping everything you carried
-            // in. The original was a bare `/tp @p 84 192 1152` - no kit, no
-            // spawn protection - so scoring costs you nothing and grants you
-            // nothing beyond the point.
-            //
-            // Deferred a tick: this runs inside a move/teleport event.
             scheduler.sync {
+                // Deferred because we're still inside a move event.
                 if (player.isOnline && context.isLive) player.teleport(arena.towerSpawn(team))
             }
             logger.fine("${player.name} scored for ${team.id} ($total/${config.match.targetPoints})")
@@ -209,23 +178,21 @@ class GameManager(
             it.deaths++
             it.sidebarDirty = true
         }
-        killer?.let { registry.find(it)?.apply { kills++; sidebarDirty = true } }
         if (killer != null) {
+            registry.find(killer)?.let {
+                it.kills++
+                it.sidebarDirty = true
+            }
             messages.broadcast("match.killed", "victim" to victim.name, "killer" to killer.name)
         } else {
             messages.broadcast("match.died", "victim" to victim.name)
         }
     }
 
-    // -------------------------------------------------------------------- end
-
     fun endMatch(winner: GameTeam?) {
         if (context.state != GameState.RUNNING) return
         context.state = GameState.ENDING
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
-
+        stopMatchTasks()
         closeMatchRecord(winner)
 
         if (winner != null) {
@@ -245,7 +212,7 @@ class GameManager(
         startCelebration()
     }
 
-    /** The original map's post-win reward: creative mode, TNT and a lighter. */
+    /** The original's reward for finishing a match: creative mode, TNT and a lighter. */
     private fun startCelebration() {
         val seconds = config.match.celebrationSeconds
         if (config.match.celebrationCreative) {
@@ -267,28 +234,16 @@ class GameManager(
         endTask = scheduler.syncLater(seconds * 20L) { beginReset() }
     }
 
-    // ------------------------------------------------------------------ reset
-
-    /** Rolls the map back and, if configured, re-opens the lobby afterwards. */
     fun beginReset(): Boolean {
         endTask?.cancel()
         endTask = null
         if (reset.isRunning) return false
 
-        // Reachable directly from /towers reset, so a live match still has to
-        // be written to the database before its state is thrown away.
         if (context.state == GameState.RUNNING) closeMatchRecord(winner = null)
-
-        // /towers reset can reach here without going through endMatch(), so
-        // the spawners have to be stopped here too.
-        itemSpawners.stop()
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-
+        stopMatchTasks()
         context.state = GameState.RESETTING
         val matchId = context.matchId
 
-        // Get everyone out of the arena before blocks start moving under them.
         for (player in Bukkit.getOnlinePlayers()) {
             val session = registry.find(player) ?: continue
             if (session.observer) continue
@@ -326,8 +281,6 @@ class GameManager(
                         "fixes this and runs /towers reset.",
                 )
                 messages.broadcast("reset.failed", "reason" to reason)
-                // IDLE refuses joins and match starts, so nobody plays on a
-                // half-restored map.
                 context.state = GameState.IDLE
             }
         })
@@ -335,21 +288,16 @@ class GameManager(
         return started
     }
 
-    /** Admin abort: stop whatever is running and roll the map back. */
     fun abort() {
         val previous = context.state
         if (previous == GameState.RUNNING || previous == GameState.COUNTDOWN) {
             messages.broadcast("match.aborted")
         }
-        countdown.cancel(silent = true)
-        respawns.cancelAll()
-        itemSpawners.stop()
+        stopMatchTasks()
         endTask?.cancel()
         endTask = null
 
         when (previous) {
-            // endMatch() already wrote the result during ENDING; rewriting it
-            // here would replace a real win with a draw.
             GameState.RUNNING, GameState.ENDING -> {
                 context.state = GameState.ENDING
                 beginReset()
@@ -360,7 +308,12 @@ class GameManager(
         }
     }
 
-    /** Writes the match and its stats exactly once, whatever ended it. */
+    private fun stopMatchTasks() {
+        countdown.cancel(silent = true)
+        respawns.cancelAll()
+        itemSpawners.stop()
+    }
+
     private fun closeMatchRecord(winner: GameTeam?) {
         if (matchRecordClosed || context.matchId < 0) return
         matchRecordClosed = true
@@ -368,8 +321,6 @@ class GameManager(
         matchRepository.closeMatch(context.matchId, result)
         statsRepository.applyMatch(result)
     }
-
-    private var matchRecordClosed: Boolean = true
 
     private fun buildResult(winner: GameTeam?) = MatchResult(
         startedAt = context.startedAt,
@@ -391,12 +342,7 @@ class GameManager(
         },
     )
 
-    // ---------------------------------------------------------------- ticking
-
-    /** One-second housekeeping tick; deliberately the plugin's only timer. */
     private fun tick() {
-        // The world is briefly unloaded during a swap; nothing may touch the
-        // map until it is back.
         if (!arena.isReady) return
         sidebar.refresh(context.state)
         if (context.state == GameState.LOBBY || context.state == GameState.COUNTDOWN) {
@@ -423,25 +369,19 @@ class GameManager(
         cullOutOfBounds()
     }
 
-    /** Kills anything that fell out of the sky arena instead of letting it tick. */
     private fun cullOutOfBounds() {
         val world = arena.world ?: return
         val voidY = config.arena.voidY
         for (player in registry.onlineParticipants()) {
-            val location: Location = player.location
+            val location = player.location
             if (location.world != world) continue
             if (location.y >= voidY || location.blockZ <= arena.lobbyRegion.maxZ) continue
-            // setHealth rather than damage(): spawn protection grants
-            // Resistance 127, which would absorb any amount of damage.
+            // Spawn protection would absorb normal damage.
             player.health = 0.0
         }
     }
 
-    /**
-     * Millisecond timestamps make ids unique and monotonic across restarts;
-     * the loop guards against two matches starting inside the same
-     * millisecond.
-     */
+    /** A timestamp, bumped if two matches start in the same millisecond. */
     private fun nextMatchId(): Long {
         var id = System.currentTimeMillis()
         if (id <= lastMatchId) id = lastMatchId + 1
@@ -449,10 +389,7 @@ class GameManager(
         return id
     }
 
-    private var lastMatchId: Long = 0L
-
     private companion object {
-        /** Stops a player straddling the scorebox edge from double-scoring. */
         const val SCORE_DEBOUNCE_MS = 1500L
     }
 }

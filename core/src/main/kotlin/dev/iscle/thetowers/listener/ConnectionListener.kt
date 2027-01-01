@@ -24,14 +24,11 @@ class ConnectionListener(
     private val stats: PlayerStatsRepository,
     private val pads: PadListener,
 ) : Listener {
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onJoin(event: PlayerJoinEvent) {
         val player = event.player
         stats.touch(player.uniqueId, player.name)
 
-        // Someone who dropped out of the running match gets their team, their
-        // score and their place back.
         val resumed = if (game.state.isLive) registry.reclaim(player) else null
         if (resumed == null) registry.register(player)
 
@@ -56,11 +53,7 @@ class ConnectionListener(
         sidebar.detach(player)
         pads.forget(player)
         val wasPlaying = registry.find(player)?.playing == true
-        // Hold the session only while a match is actually running; outside
-        // one there is nothing to come back to.
         registry.unregister(player, retain = wasPlaying && game.state.isLive)
-        // A leaver can drop a team below the minimum, so the lobby has to
-        // re-evaluate - and the session is already gone, hence the direct call.
         if (wasPlaying) game.onRosterChanged()
     }
 
@@ -68,7 +61,6 @@ class ConnectionListener(
     fun onRespawn(event: PlayerRespawnEvent) {
         val target = respawns.respawnLocation(event.player) ?: arena.takeIf { it.isReady }?.lobbySpawn
         if (target != null) event.respawnLocation = target
-        // Kit and effects are applied a tick later, once the client has spawned.
         respawns.onRespawn(event.player)
     }
 }

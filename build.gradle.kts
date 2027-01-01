@@ -9,48 +9,20 @@ plugins {
     id("com.gradleup.shadow") version "9.6.1" apply false
 }
 
-// ---------------------------------------------------------------------------
-//  The Towers ships one jar per Minecraft era.
-//
-//  1.13 - the "flattening" - replaced numeric block ids with block states, so
-//  there is no single Bukkit API a plugin can compile against. Rather than
-//  branch at runtime, each jar contains exactly one platform implementation:
-//
-//    platform-api      contracts, compiled against the oldest API
-//    core              gameplay + resources, compiled against the oldest API
-//    platform-mc1_7    1.7.10 - 1.12.2  (numeric ids, no spectator mode)
-//    platform-mc1_13   1.13+            (BlockData, boss bars, titles)
-//    plugin-mc1_7      -> the-towers-<version>-mc1.7.10-1.12.2.jar
-//    plugin-mc1_13     -> the-towers-<version>-mc1.13+.jar
-//
-//  Modules are named after the Minecraft version each era starts at, so the
-//  mapping from "which server am I on" to "which module" needs no legend.
-//
-//  Compiling core against the oldest API is the enforcement mechanism: a
-//  modern-only call simply will not compile there.
-// ---------------------------------------------------------------------------
+// Minecraft 1.13 replaced numeric block ids, so there is one jar for each side of
+// that change. The shared code is compiled against the oldest API.
 
 val pluginVersion = "2.0.0"
 
 group = "dev.iscle"
 version = pluginVersion
 
-/** Oldest supported API. Everything shared is compiled against this. */
 val mc1_7Api = "org.spigotmc:spigot-api:1.7.10-R0.1-SNAPSHOT"
-
-/** Newest supported API, used only by the 1.13+ platform. */
 val mc1_13Api = "org.spigotmc:spigot-api:1.21.4-R0.1-SNAPSHOT"
 
 extra["mc1_7Api"] = mc1_7Api
 extra["mc1_13Api"] = mc1_13Api
 
-/**
- * One shipping jar per era.
- *
- * @param project    the Gradle module that produces it
- * @param jarSuffix  goes into the file name, so a download is self-describing
- * @param api        the Bukkit API its contents are verified against
- */
 data class Variant(
     val project: String,
     val jarSuffix: String,
@@ -65,13 +37,8 @@ val variants = listOf(
 
 fun jarNameFor(variant: Variant) = "the-towers-$pluginVersion-${variant.jarSuffix}.jar"
 
-/**
- * The 1.7.10 API is no longer served by the official repositories, and the
- * surviving mirror's POM points at a parent that was never published - so the
- * jar is fetched as a bare artifact with no metadata, which is all a
- * compileOnly dependency needs. `mavenLocal()` is checked first, so a
- * `BuildTools.jar --rev 1.7.10` install takes precedence.
- */
+// Spigot no longer hosts the 1.7.10 API, and the mirror's POM has a missing
+// parent, so that jar is fetched without its metadata.
 fun RepositoryHandler.towersRepositories() {
     mavenLocal { content { includeVersionByRegex("org\\.spigotmc", "spigot-api", "1\\.7\\..*") } }
     mavenCentral()
@@ -95,8 +62,7 @@ subprojects {
 
     repositories { towersRepositories() }
 
-    // Java 8 is the floor: it is what 1.7.10 servers realistically run on, and
-    // Kotlin cannot target anything older.
+    // 1.7.10 servers run on Java 8.
     extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
         jvmToolchain(21)
         compilerOptions {
@@ -108,7 +74,6 @@ subprojects {
     tasks.withType<JavaCompile>().configureEach { options.release.set(8) }
     tasks.withType<Test>().configureEach { useJUnitPlatform() }
 
-    // Shared packaging for the two shipping jars.
     plugins.withId("com.gradleup.shadow") {
         tasks.named<ProcessResources>("processResources") {
             filesMatching("plugin.yml") { expand("version" to project.version) }
@@ -116,14 +81,12 @@ subprojects {
 
         tasks.named<ShadowJar>("shadowJar") {
             destinationDirectory.set(rootProject.layout.buildDirectory.dir("libs"))
-            // e.g. the-towers-2.0.0-mc1.13+.jar
             val variant = rootProject.extra["variants"]
                 .let { @Suppress("UNCHECKED_CAST") (it as List<Variant>) }
                 .single { it.project == this@subprojects.path }
             archiveFileName.set(jarNameFor(variant))
 
-            // sqlite-jdbc ships a native library for ~25 platform triples;
-            // keep only the ones a Minecraft server realistically runs on.
+            // sqlite-jdbc bundles around 25 platforms, so keep the common ones.
             val keptNatives = listOf(
                 "org/sqlite/native/Linux/x86_64/",
                 "org/sqlite/native/Linux/aarch64/",
@@ -156,15 +119,6 @@ subprojects {
     }
 }
 
-// ---------------------------------------------------------------------------
-//  Cross-version verification
-//
-//  Compiling `core` against the 1.7.10 API proves it never calls anything a
-//  1.7.10 server lacks. Nothing proves the reverse - a method that existed in
-//  1.7.10 and was later removed would compile fine and then fail at runtime on
-//  a modern server - and `core` ships in *both* jars, so every Bukkit symbol
-//  it references is checked against both APIs.
-// ---------------------------------------------------------------------------
 extra["variants"] = variants
 
 fun Configuration.asApiJar() {
@@ -182,7 +136,6 @@ fun Configuration.asApiJar() {
 
 repositories { towersRepositories() }
 
-/** One resolvable configuration per variant, holding just its API jar. */
 val apiJarConfigurations = variants.associate { variant ->
     val configuration = configurations.create("apiJar_${variant.jarSuffix.replace(Regex("[^A-Za-z0-9]"), "_")}") {
         asApiJar()
@@ -191,14 +144,8 @@ val apiJarConfigurations = variants.associate { variant ->
     variant.project to configuration
 }
 
-/**
- * Checks the *shipped jars*, not just the class directories.
- *
- * Each jar is inspected against the API of the era it targets, which covers
- * everything it contains - core, the bundled platform and the bootstrap - in
- * one pass. Since `core` ships in both jars, this also proves it satisfies
- * both APIs.
- */
+// Compiling against the old API doesn't catch calls that were removed later, so
+// check each finished jar against the API it targets.
 val verifyApiCompatibility = tasks.register("verifyApiCompatibility") {
     group = "verification"
     description = "Checks each shipped jar only uses Bukkit API that exists on the versions it targets."
@@ -232,8 +179,7 @@ tasks.register("checkAll") {
     dependsOn(verifyApiCompatibility)
 }
 
-// The shipping jars land in the root build directory, which no subproject's
-// clean task owns.
+// The jars go in the root build directory, which the subprojects don't clean.
 tasks.register<Delete>("clean") {
     group = "build"
     delete(rootProject.layout.buildDirectory)

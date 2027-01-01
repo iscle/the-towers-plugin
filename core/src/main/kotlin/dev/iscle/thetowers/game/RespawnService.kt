@@ -14,14 +14,6 @@ import org.bukkit.entity.Player
 import org.bukkit.scheduler.BukkitTask
 import java.util.UUID
 
-/**
- * The respawn pipeline.
- *
- * The original map faked this with a teleport into the void, a spawnpoint
- * command and a chain of pressure plates. Here it is a single scheduled hop:
- * respawn room -> short delay -> tower, with the map's anti-spawn-camp
- * effects applied on arrival.
- */
 class RespawnService(
     private val config: TowersConfig,
     private val context: MatchContext,
@@ -34,13 +26,12 @@ class RespawnService(
 ) {
     private val pending = HashMap<UUID, BukkitTask>()
 
-    /** Where Bukkit should place the player right after they die. */
+    /** Null for players without a team. */
     fun respawnLocation(player: Player): Location? {
         val team = registry.find(player)?.team ?: return null
         return if (context.isLive) arena.respawnRoom(team) else arena.readyRoom(team)
     }
 
-    /** Called from `PlayerRespawnEvent`; queues the launch back into the tower. */
     fun onRespawn(player: Player) {
         val session = registry.find(player) ?: return
         val team = session.team ?: return
@@ -48,18 +39,10 @@ class RespawnService(
             loadouts.applyLobby(player)
             return
         }
-        // Inventory and game-mode changes made inside PlayerRespawnEvent are
-        // routinely lost to the respawn packet, so everything happens on the
-        // following tick.
+        // Inventory changes made during PlayerRespawnEvent can get lost.
         scheduleDeploy(player, team)
     }
 
-    /**
-     * Queues a deploy after the configured respawn delay.
-     *
-     * Shared by dying and by joining mid-match, so neither route is cheaper
-     * than the other.
-     */
     fun scheduleDeploy(player: Player, team: GameTeam) {
         val session = registry.find(player) ?: return
         session.respawning = true
@@ -72,7 +55,6 @@ class RespawnService(
         }
     }
 
-    /** Teleports a player into their tower with a fresh kit and spawn protection. */
     fun deploy(player: Player, team: GameTeam) {
         val session = registry.find(player) ?: return
         session.respawning = false

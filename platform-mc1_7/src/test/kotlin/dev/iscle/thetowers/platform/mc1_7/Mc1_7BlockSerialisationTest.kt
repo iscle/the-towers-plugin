@@ -4,12 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/**
- * The serialised form goes into the crash-recovery journal, so a round trip
- * has to be exact - a mangled entry silently restores the wrong block.
- */
 class Mc1_7BlockSerialisationTest {
-
     private val adapter = Mc1_7BlockAdapter()
 
     @Test

@@ -7,17 +7,7 @@ import dev.iscle.thetowers.util.Positions
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 
-/**
- * Records the **pre-change** state of every block a match touches.
- *
- * Only the first change to a given position is stored, which makes the journal
- * bounded by "blocks touched" rather than "changes made" - a player who places
- * and breaks the same block a thousand times costs one entry.
- *
- * What a "block state" actually is differs completely between Minecraft 1.7
- * and 1.13, so the journal never looks inside a [BlockSnapshot]; it asks the
- * platform's [BlockAdapter] to capture, compare and serialise them.
- */
+/** The original state of every block changed during a match. */
 class BlockJournal(
     private val blocks: BlockAdapter,
     private val repository: BlockJournalRepository,
@@ -38,24 +28,13 @@ class BlockJournal(
         pending.clear()
     }
 
-    /**
-     * Captures [block] unless it was already recorded.
-     *
-     * Must be called from the main thread *before* the block changes.
-     */
     fun record(block: Block) {
         val packed = Positions.pack(block)
         if (entries.containsKey(packed)) return
         store(packed, blocks.snapshot(block))
     }
 
-    /**
-     * Records an explicitly captured pre-change state.
-     *
-     * `BlockPlaceEvent` fires *after* CraftBukkit has already written the new
-     * block, so reading the world there would capture the wrong data; the
-     * event's `blockReplacedState` is the only correct source.
-     */
+    /** For BlockPlaceEvent, which fires after the block has already changed. */
     fun record(state: BlockState) {
         val packed = Positions.pack(state.x, state.y, state.z)
         if (entries.containsKey(packed)) return
@@ -70,10 +49,7 @@ class BlockJournal(
         }
     }
 
-    /**
-     * Snapshot for the reset task, ordered so that full blocks are restored
-     * before anything that needs support (torches, signs, slabs, rails...).
-     */
+    /** Blocks with tile entities go last. */
     fun drainOrdered(): List<Entry> {
         val list = ArrayList<Entry>(entries.size)
         val deferred = ArrayList<Entry>(entries.size / 4 + 1)

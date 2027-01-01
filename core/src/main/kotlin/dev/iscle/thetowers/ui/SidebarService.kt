@@ -14,16 +14,6 @@ import org.bukkit.scoreboard.DisplaySlot
 import org.bukkit.scoreboard.Scoreboard
 import java.util.UUID
 
-/**
- * Per-player sidebar and coloured name tags.
- *
- * Each player gets their own [Scoreboard] so the "you" section can differ, but
- * lines are only rewritten when a value actually changed - the original map
- * pushed a full scoreboard update every single tick.
- *
- * How a line is physically written differs by version (before 1.13 an entry
- * is capped at 16 characters), so that part goes through [SidebarAdapter].
- */
 class SidebarService(
     private val config: TowersConfig,
     private val registry: PlayerRegistry,
@@ -43,9 +33,7 @@ class SidebarService(
         registerTeams(board)
         boards[player.uniqueId] = board
 
-        // A fresh board knows nothing about who is on which team, so everyone
-        // already online would show up with no colour until they next moved
-        // teams. Seed it now.
+        // A new scoreboard doesn't know who is on which team yet.
         for (online in Bukkit.getOnlinePlayers()) {
             val session = registry.find(online) ?: continue
             board.getTeam(session.teamName())?.addEntry(online.name)
@@ -69,7 +57,6 @@ class SidebarService(
         boards.clear()
     }
 
-    /** Rebuilds every sidebar, but only if something visible changed. */
     fun refresh(state: GameState) {
         val signature = signature(state)
         val changed = signature != lastSignature
@@ -92,8 +79,6 @@ class SidebarService(
             board.getTeam(teamName)?.addEntry(player.name)
         }
     }
-
-    // ------------------------------------------------------------------ internals
 
     private fun TowersPlayer.teamName(): String = when {
         observer -> OBSERVER_TEAM
@@ -141,7 +126,6 @@ class SidebarService(
             add(divider)
         }
 
-        // Scores count down so the first line renders at the top.
         lines.forEachIndexed { index, text ->
             adapter.setLine(board, objective, lines.size - index, text)
         }

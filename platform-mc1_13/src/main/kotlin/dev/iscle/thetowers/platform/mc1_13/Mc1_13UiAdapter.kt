@@ -9,22 +9,13 @@ import org.bukkit.boss.BossBar
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 
-/** Titles, action bars and a real boss bar. */
 class Mc1_13UiAdapter(private val plugin: Plugin) : UiAdapter {
-
     private val key = NamespacedKey(plugin, "towers")
     private var bar: BossBar? = null
 
     override fun title(player: Player, title: String, subtitle: String, fadeIn: Int, stay: Int, fadeOut: Int) {
         @Suppress("DEPRECATION")
         player.sendTitle(title, subtitle, fadeIn, stay, fadeOut)
-    }
-
-    override fun actionBar(player: Player, text: String) {
-        player.spigot().sendMessage(
-            net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
-            *net.md_5.bungee.api.chat.TextComponent.fromLegacyText(text),
-        )
     }
 
     override fun showProgress(

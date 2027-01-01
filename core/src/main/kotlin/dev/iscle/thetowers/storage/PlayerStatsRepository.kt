@@ -1,11 +1,10 @@
 package dev.iscle.thetowers.storage
 
 import dev.iscle.thetowers.model.MatchResult
+import java.sql.ResultSet
 import java.util.UUID
 
-/** Lifetime, cross-match player statistics. */
 class PlayerStatsRepository(private val database: Database) {
-
     data class Stats(
         val name: String,
         val matches: Int,
@@ -67,8 +66,7 @@ class PlayerStatsRepository(private val database: Database) {
         ).use { st ->
             st.setString(1, uuid.toString())
             st.executeQuery().use { rs ->
-                if (!rs.next()) null
-                else Stats(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6))
+                if (rs.next()) rs.toStats() else null
             }
         }
     }
@@ -82,12 +80,11 @@ class PlayerStatsRepository(private val database: Database) {
         ).use { st ->
             st.setInt(1, limit)
             st.executeQuery().use { rs ->
-                buildList {
-                    while (rs.next()) {
-                        add(Stats(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getInt(6)))
-                    }
-                }
+                buildList { while (rs.next()) add(rs.toStats()) }
             }
         }
     }
+
+    private fun ResultSet.toStats() =
+        Stats(getString(1), getInt(2), getInt(3), getInt(4), getInt(5), getInt(6))
 }

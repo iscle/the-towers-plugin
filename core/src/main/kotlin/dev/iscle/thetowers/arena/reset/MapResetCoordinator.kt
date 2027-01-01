@@ -9,15 +9,7 @@ import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import java.util.logging.Logger
 
-/**
- * Picks a [ResetStrategy] and forwards every change to it.
- *
- * Both strategies are fed on every match, not just the active one:
- *   - the journal is what makes a crash mid-match recoverable, and
- *   - the swap strategy needs the same information to know which region files
- *     went dirty.
- * Recording into both costs one hash-set insert more per changed block.
- */
+/** Chooses how to reset the map. Both strategies record every match so either can be used. */
 class MapResetCoordinator(
     private val config: TowersConfig,
     private val swap: WorldSwapStrategy,
@@ -30,10 +22,6 @@ class MapResetCoordinator(
 ) {
     val isRunning: Boolean get() = swap.isRunning || rollback.isRunning
 
-    /** Shown by `/towers status` so operators can see which era was detected. */
-    var platformName: String = "unknown"
-
-    /** The strategy that would be used right now, given current conditions. */
     fun activeStrategy(): ResetStrategy = when (config.reset.strategy) {
         ResetStrategyType.WORLD_SWAP -> swap
         ResetStrategyType.ROLLBACK -> rollback
@@ -55,9 +43,6 @@ class MapResetCoordinator(
         rollback.record(state)
     }
 
-    /**
-     * Restores the map, falling back to the journal if a world swap cannot run.
-     */
     fun restore(matchId: Long, callbacks: ResetStrategy.Callbacks): Boolean {
         if (isRunning) return false
         var chosen = activeStrategy()
@@ -71,11 +56,6 @@ class MapResetCoordinator(
         return chosen.restore(matchId, finalising(matchId, callbacks))
     }
 
-    /**
-     * Whatever restored the map, the match is now closed: the journal is
-     * dropped and the crash-recovery flag is cleared. Doing it here rather
-     * than inside each strategy keeps that invariant in one place.
-     */
     private fun finalising(matchId: Long, delegate: ResetStrategy.Callbacks) = object : ResetStrategy.Callbacks {
         override fun onProgress(percent: Int, detail: String) = delegate.onProgress(percent, detail)
 
@@ -84,18 +64,12 @@ class MapResetCoordinator(
             delegate.onComplete(restoredUnits, millis)
         }
 
-        override fun onFailure(reason: String) {
-            // Deliberately keeps the journal and the "not rolled back" flag so
-            // the next startup can still recover.
-            delegate.onFailure(reason)
-        }
+        override fun onFailure(reason: String) = delegate.onFailure(reason)
     }
 
     private fun closeMatch(matchId: Long) {
         journal.endMatch()
         if (matchId < 0) return
-        // endMatch() only clears the journal of the match it is holding, so a
-        // recovered match's rows have to be dropped explicitly.
         journalRepository.clear(matchId)
         matchRepository.markRolledBack(matchId)
     }
@@ -107,17 +81,7 @@ class MapResetCoordinator(
         rollback.cancel()
     }
 
-    /**
-     * Cleans up after a server that died mid-match.
-     *
-     * A world swap gives a guaranteed-pristine map, so it is preferred; the
-     * journal replay is the fallback when no template exists.
-     *
-     * Every database read happens on a worker thread; only the parts that
-     * touch the world come back to the main thread.
-     */
-    /** Blocking; call off the main thread. */
-    fun hasUnfinishedMatches(): Boolean = rollback.unrolledMatches().isNotEmpty()
+    fun hasUnfinishedMatches(): Boolean = matchRepository.findUnrolledMatches().isNotEmpty()
 
     fun recoverCrashedMatches() {
         scheduler.async {

@@ -3,6 +3,7 @@ package dev.iscle.thetowers.arena.reset
 import dev.iscle.thetowers.arena.ArenaService
 import dev.iscle.thetowers.config.TowersConfig
 import dev.iscle.thetowers.platform.BlockAdapter
+import dev.iscle.thetowers.platform.BlockSnapshot
 import dev.iscle.thetowers.storage.BlockJournalRepository
 import dev.iscle.thetowers.storage.MatchRepository
 import dev.iscle.thetowers.util.Positions
@@ -13,17 +14,7 @@ import org.bukkit.block.BlockState
 import org.bukkit.scheduler.BukkitTask
 import java.util.logging.Logger
 
-/**
- * Restores the map by replaying the [BlockJournal] in reverse.
- *
- * The cost is proportional to what players actually changed rather than to the
- * size of the map, and the server never pauses - work is spread across ticks
- * with a configurable budget.
- *
- * The trade-off is completeness. Bukkit has no catch-all "a block changed"
- * event, so this is only as exact as the set of events [BuildListener] hooks.
- * Use [WorldSwapStrategy] when an exact restore matters more than uptime.
- */
+/** Restores the map block by block from the [BlockJournal]. */
 class JournalRollbackStrategy(
     private val config: TowersConfig,
     private val arena: ArenaService,
@@ -35,12 +26,12 @@ class JournalRollbackStrategy(
     private val scheduler: Scheduler,
     private val logger: Logger,
 ) : ResetStrategy {
-
     override val id: String get() = "ROLLBACK"
 
     override val unit: String get() = "blocks"
 
     private var task: BukkitTask? = null
+    private var recoveryTask: BukkitTask? = null
 
     override var isRunning: Boolean = false
         private set
@@ -72,7 +63,8 @@ class JournalRollbackStrategy(
             val budget = config.reset.blocksPerTick
             var done = 0
             while (index < total && done < budget) {
-                restoreEntry(world, entries[index])
+                val entry = entries[index]
+                restoreBlock(world, entry.packed, entry.snapshot)
                 index++
                 done++
             }
@@ -82,21 +74,22 @@ class JournalRollbackStrategy(
                 val percent = if (total == 0) 100 else index * 100 / total
                 callbacks.onProgress(percent, "Restoring blocks")
             }
-            if (index >= total) finish(matchId, total, startedAt, callbacks)
+            if (index >= total) finish(total, startedAt, callbacks)
         }
         return true
     }
 
-    /** Restores one journal entry without triggering physics or block updates. */
-    private fun restoreEntry(world: World, entry: BlockJournal.Entry) {
-        val x = Positions.unpackX(entry.packed)
-        val y = Positions.unpackY(entry.packed)
-        val z = Positions.unpackZ(entry.packed)
-        if (blocks.matches(world.getBlockAt(x, y, z), entry.snapshot)) return
-        blocks.restore(world, x, y, z, entry.snapshot)
+    /** Returns false if the block was already right. */
+    private fun restoreBlock(world: World, packed: Long, snapshot: BlockSnapshot): Boolean {
+        val x = Positions.unpackX(packed)
+        val y = Positions.unpackY(packed)
+        val z = Positions.unpackZ(packed)
+        if (blocks.matches(world.getBlockAt(x, y, z), snapshot)) return false
+        blocks.restore(world, x, y, z, snapshot)
+        return true
     }
 
-    private fun finish(@Suppress("UNUSED_PARAMETER") matchId: Long, total: Int, startedAt: Long, callbacks: ResetStrategy.Callbacks) {
+    private fun finish(total: Int, startedAt: Long, callbacks: ResetStrategy.Callbacks) {
         task?.cancel()
         task = null
 
@@ -115,30 +108,11 @@ class JournalRollbackStrategy(
         task = null
         isRunning = false
     }
-    /** Match ids whose journal was never replayed. Blocking; call off-main. */
-    fun unrolledMatches(): List<Long> = matchRepository.findUnrolledMatches()
 
-    /**
-     * Reads the journals of matches that were never rolled back, i.e. the
-     * server crashed or was killed mid-match.
-     *
-     * Blocking; must be called off the main thread. Pair it with
-     * [applyRecovery], which does the world-touching half.
-     */
-    fun loadRecoveryData(): Map<Long, List<BlockJournalRepository.Entry>> {
-        val open = matchRepository.findUnrolledMatches()
-        if (open.isEmpty()) return emptyMap()
-        return open.associateWith { journalRepository.load(it) }
-    }
+    /** Blocking, call off the main thread. */
+    fun loadRecoveryData(): Map<Long, List<BlockJournalRepository.Entry>> =
+        matchRepository.findUnrolledMatches().associateWith(journalRepository::load)
 
-    /**
-     * Applies a previously loaded recovery set. Main thread only.
-     *
-     * Paced across ticks with the same budget a normal rollback uses: a crash
-     * during a long match can leave hundreds of thousands of journal rows, and
-     * replaying them in one tick would trip the server watchdog and leave the
-     * map unrecovered on every subsequent boot.
-     */
     fun applyRecovery(recovery: Map<Long, List<BlockJournalRepository.Entry>>, onDone: (Int) -> Unit) {
         scheduler.requireSync()
         val world = arena.world ?: run {
@@ -149,7 +123,7 @@ class JournalRollbackStrategy(
         var index = 0
         var restored = 0
 
-        scheduler.syncTimer(1L, 1L) {
+        recoveryTask = scheduler.syncTimer(1L, 1L) {
             val budget = config.reset.blocksPerTick
             var done = 0
             while (index < entries.size && done < budget) {
@@ -157,12 +131,7 @@ class JournalRollbackStrategy(
                 index++
                 done++
                 val snapshot = blocks.deserialize(entry.blockData) ?: continue
-                val x = Positions.unpackX(entry.packed)
-                val y = Positions.unpackY(entry.packed)
-                val z = Positions.unpackZ(entry.packed)
-                if (blocks.matches(world.getBlockAt(x, y, z), snapshot)) continue
-                blocks.restore(world, x, y, z, snapshot)
-                restored++
+                if (restoreBlock(world, entry.packed, snapshot)) restored++
             }
             if (index >= entries.size) {
                 recoveryTask?.cancel()
@@ -171,8 +140,6 @@ class JournalRollbackStrategy(
                 if (config.reset.restoreContainers && containers.isLoaded) containers.restoreAll()
                 onDone(restored)
             }
-        }.also { recoveryTask = it }
+        }
     }
-
-    private var recoveryTask: BukkitTask? = null
 }

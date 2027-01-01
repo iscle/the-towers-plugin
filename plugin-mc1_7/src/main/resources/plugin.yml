@@ -6,9 +6,6 @@ description: Gameplay engine and automatic map reset for the classic "The Towers
 website: https://github.com/iscle/the-towers-plugin
 load: POSTWORLD
 
-# Deliberately no api-version: it did not exist before 1.13, and this build is
-# never meant to run on a server that would read it.
-
 commands:
   towers:
     description: The Towers player and administration commands.

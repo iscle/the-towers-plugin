@@ -6,16 +6,7 @@ import org.bukkit.scoreboard.Objective
 import org.bukkit.scoreboard.Scoreboard
 import org.bukkit.scoreboard.Team
 
-/**
- * Sidebar lines on 1.13+, where an entry can hold the whole string.
- *
- * The only wrinkle is that entries must still be unique, so a line that is
- * textually identical to another gets padded with invisible reset codes.
- */
 class Mc1_13SidebarAdapter : SidebarAdapter {
-
-    override val maxPrefixLength: Int get() = 64
-
     private val entries = HashMap<Int, String>()
 
     override fun setLine(scoreboard: Scoreboard, objective: Objective, score: Int, text: String) {
@@ -34,7 +25,7 @@ class Mc1_13SidebarAdapter : SidebarAdapter {
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.FOR_OTHER_TEAMS)
     }
 
-    /** Trailing reset codes are invisible but make the entry unique per row. */
+    /** Adds invisible codes, since two rows can't have the same text. */
     private fun unique(text: String, score: Int): String =
         text + "${ChatColor.RESET}".repeat(score % 8 + 1)
 }

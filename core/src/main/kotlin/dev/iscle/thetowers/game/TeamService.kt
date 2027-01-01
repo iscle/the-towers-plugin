@@ -12,16 +12,11 @@ import dev.iscle.thetowers.ui.SidebarService
 import dev.iscle.thetowers.util.fullReset
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
+import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.entity.Player
 import kotlin.math.abs
 
-/**
- * Team membership, the observer deck and the ready flags.
- *
- * This is the plugin's replacement for the map's join/leave pressure-plate
- * command-block chains.
- */
 class TeamService(
     private val config: TowersConfig,
     private val context: MatchContext,
@@ -32,10 +27,7 @@ class TeamService(
     private val messages: Messages,
     private val playerAdapter: PlayerAdapter,
 ) {
-    /** Callback set by [GameManager] so a ready change can trigger a countdown. */
     var onReadyChanged: (() -> Unit)? = null
-
-    /** Callback set by [GameManager] to deploy a mid-match joiner into a tower. */
     var onMidMatchJoin: ((Player, GameTeam) -> Unit)? = null
 
     fun sendToLobby(player: Player) {
@@ -44,9 +36,7 @@ class TeamService(
         registry.setTeam(session, null)
         session.ready = false
         session.respawning = false
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.lobbySpawn)
-        loadouts.applyLobby(player)
+        enterLobby(player, arena.lobbySpawn)
         sidebar.updateNameTag(player)
         session.sidebarDirty = true
     }
@@ -79,7 +69,7 @@ class TeamService(
 
         when (context.state) {
             GameState.RUNNING -> onMidMatchJoin?.invoke(player, team)
-            else -> moveToReadyRoom(player, team)
+            else -> enterLobby(player, arena.readyRoom(team))
         }
         onReadyChanged?.invoke()
         return true
@@ -87,35 +77,24 @@ class TeamService(
 
     fun leaveTeam(player: Player): Boolean {
         val session = registry.find(player) ?: return false
-        // Spectators cannot step on the exit plate, so /towers leave is the
-        // only way off the observer deck.
         if (session.observer) {
             leaveObserver(player)
             return true
         }
         val team = session.team ?: return false
-        // No penalty for leaving mid-match: going back to the lobby already
-        // clears your inventory, so leaving and rejoining costs you exactly
-        // what dying costs you. That is what the original did too - its join
-        // circuit teleported you into the void.
         messages.broadcast("team.left", "player" to player.name, "team" to team.coloredName)
         sendToLobby(player)
         onReadyChanged?.invoke()
         return true
     }
 
-    /** Announces a player resuming the match after a dropped connection. */
     fun announceRejoin(player: Player, team: GameTeam) {
         messages.broadcast("team.rejoined", "player" to player.name, "team" to team.coloredName)
     }
 
-    /** Puts an existing observer back on the deck after a world swap. */
     fun returnObserver(player: Player) {
         val session = registry.find(player) ?: return
-        if (!session.observer) return
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerSpawn)
-        loadouts.applyObserver(player, otherPlayers(player))
+        if (session.observer) enterObserverDeck(player)
     }
 
     fun joinObserver(player: Player) {
@@ -123,9 +102,7 @@ class TeamService(
         if (session.team != null) leaveTeam(player)
         registry.setObserver(session)
         session.ready = false
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerSpawn)
-        loadouts.applyObserver(player, otherPlayers(player))
+        enterObserverDeck(player)
         sidebar.updateNameTag(player)
         session.sidebarDirty = true
         messages.send(player, "observer.joined")
@@ -136,24 +113,25 @@ class TeamService(
         if (!session.observer) return
         registry.setTeam(session, null)
         playerAdapter.clearSpectator(player, otherPlayers(player))
-        player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.observerExit)
-        loadouts.applyLobby(player)
+        enterLobby(player, arena.observerExit)
         sidebar.updateNameTag(player)
         messages.send(player, "observer.left")
     }
 
-    /** Everyone except [player]; needed to hide observers on old servers. */
     private fun otherPlayers(player: Player): Collection<Player> =
         Bukkit.getOnlinePlayers().filter { it.uniqueId != player.uniqueId }
 
-    fun moveToReadyRoom(player: Player, team: GameTeam) {
+    private fun enterLobby(player: Player, destination: Location) {
         player.fullReset(GameMode.ADVENTURE, playerAdapter)
-        player.teleport(arena.readyRoom(team))
+        player.teleport(destination)
         loadouts.applyLobby(player)
     }
 
-    // -------------------------------------------------------------------- ready
+    private fun enterObserverDeck(player: Player) {
+        player.fullReset(GameMode.ADVENTURE, playerAdapter)
+        player.teleport(arena.observerSpawn)
+        loadouts.applyObserver(player, otherPlayers(player))
+    }
 
     fun setReady(player: Player, ready: Boolean) {
         val session = registry.find(player) ?: return
@@ -165,15 +143,7 @@ class TeamService(
         onReadyChanged?.invoke()
     }
 
-    /**
-     * Recomputes every ready flag from where players are standing.
-     *
-     * Position, not events, is authoritative here. `Action.PHYSICAL` only
-     * fires on the plate's unpowered-to-powered transition, so a player who
-     * hops off and straight back on - inside the plate's 20-tick release
-     * delay - would never produce a second event and would be stuck
-     * un-ready. Re-deriving the flag once a second cannot get stuck.
-     */
+    /** Plates only fire when first pressed, so hopping off and back on would be missed without this. */
     fun refreshReadyFlags() {
         val world = arena.world ?: return
         for (team in GameTeam.entries) {
@@ -193,7 +163,7 @@ class TeamService(
             location.blockY in (pad.y - 1)..(pad.y + 1)
     }
 
-    fun isTeamReady(team: GameTeam): Boolean {
+    private fun isTeamReady(team: GameTeam): Boolean {
         val roster = registry.roster(team)
         if (roster.size < config.match.minPlayersPerTeam) return false
         return roster.any { it.ready }
@@ -205,9 +175,7 @@ class TeamService(
         registry.all.forEach { it.ready = false }
     }
 
-    // ----------------------------------------------------------------- balance
-
-    /** Rejects a join that would make one team more than one player larger. */
+    /** Rejects joins that would put a team more than one player ahead. */
     private fun isBalanced(target: GameTeam, session: TowersPlayer): Boolean {
         val current = session.team
         val targetSize = registry.size(target) + 1

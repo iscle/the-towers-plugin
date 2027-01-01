@@ -6,7 +6,6 @@ import dev.iscle.thetowers.model.ResetStrategyType
 import org.bukkit.Material
 import org.bukkit.potion.PotionEffect
 
-/** Fully typed, immutable snapshot of `config.yml`. */
 data class TowersConfig(
     val worldName: String,
     val autoLoadWorld: Boolean,
@@ -118,11 +117,9 @@ data class TowersConfig(
         val joinObserver: BlockPos,
         val leaveObserver: BlockPos,
         val ruleBook: BlockPos,
-        val respawnFunnel: Map<GameTeam, BlockPos>,
     )
 }
 
-/** World-less location, resolved against the arena world at use time. */
 data class SimpleLocation(
     val x: Double,
     val y: Double,

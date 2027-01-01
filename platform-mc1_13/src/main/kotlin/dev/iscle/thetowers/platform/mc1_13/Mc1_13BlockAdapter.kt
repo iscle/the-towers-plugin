@@ -3,6 +3,7 @@ package dev.iscle.thetowers.platform.mc1_13
 import dev.iscle.thetowers.platform.BlockAdapter
 import dev.iscle.thetowers.platform.BlockSnapshot
 import org.bukkit.Bukkit
+import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.BlockState
@@ -12,12 +13,7 @@ import org.bukkit.block.data.BlockData
 import org.bukkit.event.block.BlockPistonRetractEvent
 import org.bukkit.inventory.Inventory
 
-/**
- * Blocks on 1.13 and later, where a block is a [BlockData] instance and
- * `BlockData.getAsString()` round-trips exactly.
- */
 class Mc1_13BlockAdapter : BlockAdapter {
-
     private class Snapshot(
         val data: BlockData,
         val state: BlockState?,
@@ -37,7 +33,6 @@ class Mc1_13BlockAdapter : BlockAdapter {
         val snap = snapshot as Snapshot
         val state = snap.state
         if (state != null) {
-            // Restores block type *and* tile-entity payload in one shot.
             state.update(true, false)
             return
         }
@@ -53,7 +48,7 @@ class Mc1_13BlockAdapter : BlockAdapter {
         runCatching { Snapshot(Bukkit.createBlockData(raw), null) }.getOrNull()
 
     override fun clearBlock(block: Block) {
-        block.setType(org.bukkit.Material.AIR, false)
+        block.setType(Material.AIR, false)
     }
 
     override fun isContainer(state: BlockState): Boolean = state is Container

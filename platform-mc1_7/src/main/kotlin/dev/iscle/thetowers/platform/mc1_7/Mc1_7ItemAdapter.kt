@@ -8,17 +8,8 @@ import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.BookMeta
 import org.bukkit.inventory.meta.LeatherArmorMeta
 
-/** Item metadata on 1.7.10 - 1.10, where `setUnbreakable` lives on `ItemMeta.spigot()`. */
 @Suppress("DEPRECATION")
 class Mc1_7ItemAdapter : ItemAdapter {
-
-    override fun makeUnbreakable(stack: ItemStack): ItemStack {
-        val meta = stack.itemMeta ?: return stack
-        meta.spigot().isUnbreakable = true
-        stack.itemMeta = meta
-        return stack
-    }
-
     override fun dyedLeather(material: Material, color: Color, displayName: String): ItemStack {
         val stack = ItemStack(material)
         val meta = stack.itemMeta ?: return stack

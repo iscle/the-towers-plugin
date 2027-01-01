@@ -5,13 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
-/**
- * The block journal keys every entry by a packed `Long`. A collision or a
- * sign-extension bug there would silently restore the wrong block, so the
- * round-trip is worth pinning down.
- */
 class PositionsTest {
-
     @Test
     fun `round trips the coordinates used by the map`() {
         val samples = listOf(
