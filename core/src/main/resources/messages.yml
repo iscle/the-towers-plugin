@@ -7,6 +7,15 @@ general:
   unknown-subcommand: "&cUnknown subcommand. Try &f/towers help&c."
   match-in-progress: "&cWait until the match is over and the map has been reset."
   world-not-loaded: "&cThe Towers world is not loaded; the plugin is idle."
+  player-not-online: "&cThat player is not online."
+  unknown-team: "&cThere is no team called <team>."
+  setteam-usage: "&cUsage: /towers setteam <player> <red|blue|none>"
+  reloaded: "&aMessages reloaded."
+
+# Also accepted by /towers join and setteam, next to red and blue.
+team-names:
+  red: "Red"
+  blue: "Blue"
 
 team:
   joined: "<player> &7joined <team>"
@@ -47,7 +56,15 @@ reset:
   finished: "&aMap restored &7(<count> <unit> in <millis> ms)"
   already-running: "&cA reset is already in progress."
   baseline-saved: "&aContainer baseline saved &7(<count> containers)"
-  failed: "&cMap reset failed: <reason>"
+  failed: "&cMap reset failed. See the server console."
+  units:
+    region-files: "region files"
+    blocks: "blocks"
+  steps:
+    evacuating: "Evacuating players"
+    unloading: "Unloading the world"
+    loading: "Loading the world"
+    restoring: "Restoring blocks"
 
 protection:
   no-build-spawn: "&cYou cannot change the other team's spawn."
@@ -86,3 +103,85 @@ titles:
 stats:
   header: "&7Statistics for &f<player>"
   line: "&7<label>&8: &f<value>"
+  none: "&7No statistics recorded yet."
+  labels:
+    matches: "Matches"
+    wins: "Wins"
+    points: "Points"
+    kills: "Kills"
+    deaths: "Deaths"
+    kd: "K/D"
+
+top:
+  header: "&bTop players by points"
+  line: "&8<rank>. &f<player> &7- <points> points, <wins> wins"
+
+status:
+  header: "&bThe Towers"
+  line: "&7<label>: &f<value>"
+  team: "<points> points, <players> players"
+  not-loaded: "not loaded"
+  labels:
+    state: "State"
+    world: "World"
+    platform: "Platform"
+    reset: "Reset strategy"
+    observers: "Observers"
+    chests: "Saved chests"
+  states:
+    idle: "Not available"
+    lobby: "Lobby"
+    countdown: "Countdown"
+    running: "Match running"
+    ending: "Celebration"
+    resetting: "Resetting the map"
+
+help:
+  header: "&bThe Towers commands"
+  line: "&f/towers <command>"
+  commands:
+    help: "help &7- Show this list"
+    join: "join [red|blue] &7- Join a team, or the smaller one"
+    leave: "leave &7- Leave your team, or the game if you are in the lobby"
+    observe: "observe &7- Go to the observer deck"
+    ready: "ready &7- Toggle whether you are ready"
+    status: "status &7- Show the match state and scores"
+    stats: "stats [player] &7- Show a player's statistics"
+    top: "top &7- Show the points leaderboard"
+    start: "start &7- Start a match now"
+    stop: "stop &7- Abort the match and reset the map"
+    reset: "reset &7- Reset the map now"
+    setteam: "setteam <player> <red|blue|none> &7- Move a player to a team"
+    template: "template [capture] &7- Show or replace the clean copy of the map"
+    baseline: "baseline &7- Save the current chest contents"
+    purge-legacy: "purge-legacy [confirm] &7- Remove the map's old command blocks"
+    reload: "reload &7- Reload the messages"
+
+template:
+  present: "&7The clean copy of the map is in <path>. Replace it with &f/towers template capture&7, but only while the map is untouched."
+  missing: "&cThere is no clean copy of the map. &7Create it with &f/towers template capture&7, but only while the map is untouched."
+  capturing: "&7Saving the world and copying the map..."
+  captured: "&aClean copy of the map saved."
+  failed: "&cCould not copy the map. See the server console."
+
+purge:
+  preview: "&7This would remove <blocks> blocks and <objectives> old scoreboard objectives. Run &f/towers purge-legacy confirm &7to do it."
+  done: "&aRemoved <blocks> blocks and <objectives> old scoreboard objectives."
+
+armor:
+  helmet: "<team> &7Helmet"
+  chestplate: "<team> &7Tunic"
+  leggings: "<team> &7Trousers"
+  boots: "<team> &7Boots"
+  # Marks which team the armour belongs to, so keep <team> in it. Needs a restart.
+  marker: "&8<team> team gear"
+
+# A page fits 14 lines of about 19 characters, and 256 characters in total.
+rule-book:
+  title: "The Towers"
+  pages:
+    - "&lThe Towers&r\n\nA remake of the classic 2013 map by Quijx, now driven by a plugin."
+    - "&lGoal&r\n\nScore <points> points by jumping into the opponent's scorebox. The scorebox sits directly above the other team's spawn."
+    - "&lThe middle&r\n\nThree towers stand in the centre. One holds a beacon, one spawns XP bottles and one spawns iron. Chests around the platforms hold different loot."
+    - "&lRules&r\n\nYou can't change:\n- the enemy spawn\n- the enemy chests\n- the quartz around your scorebox\n- the observer deck\n\nYou can't wear enemy armour."
+    - "&lCredits&r\n\nMap by Quijx.\nThanks to nocxx, Felix757575, louisxp3, SethBling and everyone who playtested the original."

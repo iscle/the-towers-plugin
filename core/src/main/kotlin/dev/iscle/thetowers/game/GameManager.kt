@@ -158,7 +158,7 @@ class GameManager(
         session.sidebarDirty = true
 
         val total = scores.award(team)
-        messages.broadcast("match.scored", "player" to player.name, "team" to team.coloredName)
+        messages.broadcast("match.scored", "player" to player.name, "team" to messages.teamName(team))
         sidebar.refresh(context.state)
 
         if (scores.hasWon(team)) {
@@ -196,14 +196,14 @@ class GameManager(
         closeMatchRecord(winner)
 
         if (winner != null) {
-            messages.broadcast("match.won", "team" to winner.coloredName)
+            messages.broadcast("match.won", "team" to messages.teamName(winner))
             val subtitle = messages.raw(
                 "match.score-line",
                 "red_score" to scores.points(GameTeam.RED),
                 "blue_score" to scores.points(GameTeam.BLUE),
             )
             for (player in registry.players) {
-                ui.title(player, winner.coloredName, subtitle, 4, 80, 20)
+                ui.title(player, messages.teamName(winner), subtitle, 4, 80, 20)
             }
         } else {
             messages.broadcast("match.draw")
@@ -260,10 +260,10 @@ class GameManager(
         messages.broadcast("reset.started")
 
         val started = reset.restore(matchId, object : ResetStrategy.Callbacks {
-            override fun onProgress(percent: Int, detail: String) {
+            override fun onProgress(percent: Int, step: String) {
                 ui.showProgress(
                     registry.players,
-                    messages.raw("bossbar.reset", "detail" to detail, "percent" to percent),
+                    messages.raw("bossbar.reset", "detail" to messages.raw("reset.steps.$step"), "percent" to percent),
                     percent / 100.0,
                     UiAdapter.ProgressStyle.DANGER,
                 )
@@ -274,7 +274,7 @@ class GameManager(
                 messages.broadcast(
                     "reset.finished",
                     "count" to restoredUnits,
-                    "unit" to reset.activeStrategy().unit,
+                    "unit" to messages.raw("reset.units.${reset.activeStrategy().unit}"),
                     "millis" to millis,
                 )
                 waitingForAdmin = !config.match.autoRestart

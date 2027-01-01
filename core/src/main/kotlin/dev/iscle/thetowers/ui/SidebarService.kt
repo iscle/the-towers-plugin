@@ -115,7 +115,7 @@ class SidebarService(
             add(messages.raw("sidebar.target", "points" to config.match.targetPoints))
             if (session != null) {
                 add("")
-                val teamLabel = session.team?.let { "${it.chatColor}${it.displayName}" }
+                val teamLabel = session.team?.let { "${it.chatColor}${messages.plainTeamName(it)}" }
                     ?: messages.raw(if (session.observer) "sidebar.team-observer" else "sidebar.team-lobby")
                 add(messages.raw("sidebar.team", "value" to teamLabel))
                 add(messages.raw("sidebar.points", "points" to session.points))

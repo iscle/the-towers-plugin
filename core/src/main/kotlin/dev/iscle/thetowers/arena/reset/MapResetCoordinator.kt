@@ -60,7 +60,7 @@ class MapResetCoordinator(
     }
 
     private fun finalising(matchId: Long, delegate: ResetStrategy.Callbacks) = object : ResetStrategy.Callbacks {
-        override fun onProgress(percent: Int, detail: String) = delegate.onProgress(percent, detail)
+        override fun onProgress(percent: Int, step: String) = delegate.onProgress(percent, step)
 
         override fun onComplete(restoredUnits: Int, millis: Long) {
             closeMatch(matchId)

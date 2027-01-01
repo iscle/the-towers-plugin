@@ -83,7 +83,7 @@ class TowersServices(
     val registry = PlayerRegistry().also { messages.audience = { it.players } }
     private val savedPlayers = SavedPlayers(File(plugin.dataFolder, "players"))
     private val scores = ScoreService(config)
-    private val loadouts = LoadoutService(config, platform.items, platform.players)
+    private val loadouts = LoadoutService(config, messages, platform.items, platform.players)
     val sidebar = SidebarService(config, registry, scores, messages, platform.sidebar)
     val teams = TeamService(
         config, context, registry, arena, loadouts, sidebar, messages, platform.players, savedPlayers,

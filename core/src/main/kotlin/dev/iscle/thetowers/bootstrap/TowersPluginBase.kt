@@ -112,7 +112,7 @@ abstract class TowersPluginBase : JavaPlugin(), TowersCommand.Host {
     final override fun reloadMessages() {
         reloadConfig()
         messages?.load()
-        logger.info("Reloaded messages.yml (restart the server to apply config.yml geometry changes)")
+        logger.info("Reloaded the messages (restart the server to apply other config.yml changes)")
     }
 
     private fun resolveArenaWorld(services: TowersServices, config: TowersConfig): Boolean {

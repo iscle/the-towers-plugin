@@ -6,6 +6,7 @@ import org.bukkit.block.BlockState
 interface ResetStrategy {
     val id: String
 
+    /** What is counted after a reset, as a key under `reset.units` in the messages. */
     val unit: String
 
     val isRunning: Boolean
@@ -24,7 +25,8 @@ interface ResetStrategy {
     fun cancel()
 
     interface Callbacks {
-        fun onProgress(percent: Int, detail: String) {}
+        /** [step] is a key under `reset.steps` in the messages. */
+        fun onProgress(percent: Int, step: String) {}
         fun onComplete(restoredUnits: Int, millis: Long)
         fun onFailure(reason: String)
     }

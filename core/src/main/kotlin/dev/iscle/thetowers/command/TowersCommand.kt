@@ -18,7 +18,6 @@ import dev.iscle.thetowers.ui.Messages
 import dev.iscle.thetowers.util.Permissions
 import dev.iscle.thetowers.util.Scheduler
 import org.bukkit.Bukkit
-import org.bukkit.ChatColor
 import org.bukkit.command.Command
 import org.bukkit.command.CommandExecutor
 import org.bukkit.command.CommandSender
@@ -81,7 +80,7 @@ class TowersCommand(
     }
 
     private fun join(player: Player, raw: String?) {
-        teams.joinTeam(player, raw?.let { GameTeam.byId(it) })
+        teams.joinTeam(player, raw?.let { messages.findTeam(it) })
     }
 
     private fun ready(player: Player) {
@@ -106,19 +105,21 @@ class TowersCommand(
             val found = stats.find(uuid)
             scheduler.sync {
                 if (found == null) {
-                    sender.sendMessage("${ChatColor.GRAY}No statistics recorded yet.")
+                    messages.send(sender, "stats.none")
                     return@sync
                 }
                 messages.send(sender, "stats.header", "player" to found.name)
                 listOf(
-                    "Matches" to found.matches,
-                    "Wins" to found.wins,
-                    "Points" to found.points,
-                    "Kills" to found.kills,
-                    "Deaths" to found.deaths,
-                    "K/D" to String.format("%.2f", found.kdr),
+                    "matches" to found.matches,
+                    "wins" to found.wins,
+                    "points" to found.points,
+                    "kills" to found.kills,
+                    "deaths" to found.deaths,
+                    "kd" to String.format("%.2f", found.kdr),
                 ).forEach { (label, value) ->
-                    sender.sendMessage(messages.raw("stats.line", "label" to label, "value" to value))
+                    sender.sendMessage(
+                        messages.raw("stats.line", "label" to messages.raw("stats.labels.$label"), "value" to value),
+                    )
                 }
             }
         }
@@ -128,11 +129,13 @@ class TowersCommand(
         scheduler.async {
             val rows = stats.topByPoints(10)
             scheduler.sync {
-                sender.sendMessage("${ChatColor.AQUA}Top players by points")
+                sender.sendMessage(messages.raw("top.header"))
                 rows.forEachIndexed { index, row ->
                     sender.sendMessage(
-                        "${ChatColor.DARK_GRAY}${index + 1}. ${ChatColor.WHITE}${row.name}" +
-                            "${ChatColor.GRAY} - ${row.points} pts, ${row.wins} wins",
+                        messages.raw(
+                            "top.line",
+                            "rank" to index + 1, "player" to row.name, "points" to row.points, "wins" to row.wins,
+                        ),
                     )
                 }
             }
@@ -159,11 +162,11 @@ class TowersCommand(
 
     private fun template(sender: CommandSender, args: List<String>) {
         if (args.firstOrNull()?.lowercase() != "capture") {
-            val state = if (template.exists) "present at ${template.templateDir.absolutePath}" else "MISSING"
-            sender.sendMessage(
-                "${ChatColor.GRAY}Pristine template: $state. Run /towers template capture to " +
-                    "(re)create it - only ever do that while the map is untouched.",
-            )
+            if (template.exists) {
+                messages.send(sender, "template.present", "path" to template.templateDir.absolutePath)
+            } else {
+                messages.send(sender, "template.missing")
+            }
             return
         }
         if (!arena.isReady) {
@@ -174,12 +177,9 @@ class TowersCommand(
     }
 
     private fun captureTemplate(sender: CommandSender) {
-        sender.sendMessage("${ChatColor.GRAY}Saving the world and capturing the template...")
+        messages.send(sender, "template.capturing")
         host.captureWorldTemplate { ok ->
-            sender.sendMessage(
-                if (ok) "${ChatColor.GREEN}Template captured."
-                else "${ChatColor.RED}Template capture failed; see console.",
-            )
+            messages.send(sender, if (ok) "template.captured" else "template.failed")
         }
     }
 
@@ -190,11 +190,10 @@ class TowersCommand(
             return
         }
         val report = legacy.purge(dryRun)
-        val verb = if (dryRun) "Would remove" else "Removed"
-        sender.sendMessage(
-            "${ChatColor.GRAY}$verb ${report.blocksRemoved} machinery block(s) and " +
-                "${report.objectivesRemoved} legacy objective(s)." +
-                if (dryRun) " Run /towers purge-legacy confirm to apply." else "",
+        messages.send(
+            sender,
+            if (dryRun) "purge.preview" else "purge.done",
+            "blocks" to report.blocksRemoved, "objectives" to report.objectivesRemoved,
         )
         // Otherwise the next reset would bring everything back.
         if (report.blocksRemoved > 0 && !dryRun) captureTemplate(sender)
@@ -202,18 +201,18 @@ class TowersCommand(
 
     private fun setTeam(sender: CommandSender, args: List<String>) {
         if (args.size < 2) {
-            sender.sendMessage("${ChatColor.RED}Usage: /towers setteam <player> <red|blue|none>")
+            messages.send(sender, "general.setteam-usage")
             return
         }
         val target = Bukkit.getPlayerExact(args[0]) ?: run {
-            sender.sendMessage("${ChatColor.RED}Player not online.")
+            messages.send(sender, "general.player-not-online")
             return
         }
         when (val id = args[1].lowercase()) {
             "none", "lobby" -> teams.sendToLobby(target)
             else -> {
-                val team = GameTeam.byId(id) ?: run {
-                    sender.sendMessage("${ChatColor.RED}Unknown team '$id'.")
+                val team = messages.findTeam(id) ?: run {
+                    messages.send(sender, "general.unknown-team", "team" to id)
                     return
                 }
                 teams.joinTeam(target, team)
@@ -223,30 +222,33 @@ class TowersCommand(
 
     private fun reload(sender: CommandSender) {
         host.reloadMessages()
-        sender.sendMessage("${ChatColor.GREEN}Messages reloaded.")
+        messages.send(sender, "general.reloaded")
     }
 
     private fun status(sender: CommandSender) {
-        sender.sendMessage("${ChatColor.AQUA}The Towers")
+        fun teamStatus(team: GameTeam) =
+            messages.raw("status.team", "points" to scores.points(team), "players" to registry.size(team))
+
+        sender.sendMessage(messages.raw("status.header"))
         listOf(
-            "State" to context.state.name,
-            "World" to (arena.world?.name ?: "not loaded"),
-            "Platform" to platformName,
-            "Reset strategy" to resetCoordinator.activeStrategy().id,
-            "Red" to "${scores.points(GameTeam.RED)} pts / ${registry.size(GameTeam.RED)} players",
-            "Blue" to "${scores.points(GameTeam.BLUE)} pts / ${registry.size(GameTeam.BLUE)} players",
-            "Observers" to registry.observerList().size,
-            "Container baseline" to if (containers.isLoaded) "${containers.size} containers" else "missing",
+            messages.raw("status.labels.state") to messages.raw("status.states.${context.state.name.lowercase()}"),
+            messages.raw("status.labels.world") to (arena.world?.name ?: messages.raw("status.not-loaded")),
+            messages.raw("status.labels.platform") to platformName,
+            messages.raw("status.labels.reset") to resetCoordinator.activeStrategy().id,
+            messages.plainTeamName(GameTeam.RED) to teamStatus(GameTeam.RED),
+            messages.plainTeamName(GameTeam.BLUE) to teamStatus(GameTeam.BLUE),
+            messages.raw("status.labels.observers") to registry.observerList().size,
+            messages.raw("status.labels.chests") to containers.size,
         ).forEach { (label, value) ->
-            sender.sendMessage("${ChatColor.GRAY}$label: ${ChatColor.WHITE}$value")
+            sender.sendMessage(messages.raw("status.line", "label" to label, "value" to value))
         }
     }
 
     private fun help(sender: CommandSender) {
-        sender.sendMessage("${ChatColor.AQUA}The Towers commands")
+        sender.sendMessage(messages.raw("help.header"))
         for (sub in SUBCOMMANDS) {
             if (!sub.allowedFor(sender)) continue
-            sender.sendMessage("${ChatColor.WHITE}/towers ${sub.usage}${ChatColor.GRAY} - ${sub.description}")
+            sender.sendMessage(messages.raw("help.line", "command" to messages.raw("help.commands.${sub.name}")))
         }
     }
 
@@ -269,7 +271,7 @@ class TowersCommand(
                 .filter { it.startsWith(args[0], ignoreCase = true) }
 
             2 -> when (args[0].lowercase()) {
-                "join" -> listOf("red", "blue").filter { it.startsWith(args[1], ignoreCase = true) }
+                "join" -> teamNames().filter { it.startsWith(args[1], ignoreCase = true) }
                 "setteam", "stats" -> Bukkit.getOnlinePlayers().map { it.name }
                     .filter { it.startsWith(args[1], ignoreCase = true) }
 
@@ -279,43 +281,42 @@ class TowersCommand(
             }
 
             3 -> if (args[0].equals("setteam", true)) {
-                listOf("red", "blue", "none").filter { it.startsWith(args[2], ignoreCase = true) }
+                (teamNames() + "none").filter { it.startsWith(args[2], ignoreCase = true) }
             } else emptyList()
 
             else -> emptyList()
         }
     }
 
+    private fun teamNames() = GameTeam.entries.map { messages.plainTeamName(it).lowercase() }
+
     private class Subcommand(
-        val usage: String,
-        val description: String,
+        val name: String,
         val permission: String? = null,
         val alias: String? = null,
     ) {
-        val name = usage.substringBefore(' ')
-
         fun allowedFor(sender: CommandSender) = permission == null || sender.hasPermission(permission)
     }
 
     private companion object {
         val SUBCOMMANDS = listOf(
-            Subcommand("help", "Show this list"),
-            Subcommand("join [red|blue]", "Join a team, or the smaller one", Permissions.PLAY),
-            Subcommand("leave", "Leave your team, or the game if you are in the lobby"),
-            Subcommand("observe", "Go to the observer deck", Permissions.OBSERVE, alias = "spectate"),
-            Subcommand("ready", "Toggle whether you are ready"),
-            Subcommand("status", "Show the match state and scores"),
-            Subcommand("stats [player]", "Show a player's statistics"),
-            Subcommand("top", "Show the points leaderboard"),
+            Subcommand("help"),
+            Subcommand("join", Permissions.PLAY),
+            Subcommand("leave"),
+            Subcommand("observe", Permissions.OBSERVE, alias = "spectate"),
+            Subcommand("ready"),
+            Subcommand("status"),
+            Subcommand("stats"),
+            Subcommand("top"),
 
-            Subcommand("start", "Start a match now", "towers.start"),
-            Subcommand("stop", "Abort the match and reset the map", "towers.stop", alias = "abort"),
-            Subcommand("reset", "Reset the map now", "towers.reset"),
-            Subcommand("setteam <player> <red|blue|none>", "Move a player to a team", "towers.setteam"),
-            Subcommand("template [capture]", "Show or replace the clean copy of the map", "towers.template"),
-            Subcommand("baseline", "Save the current chest contents", "towers.baseline"),
-            Subcommand("purge-legacy [confirm]", "Remove the map's old command blocks", "towers.purge-legacy"),
-            Subcommand("reload", "Reload messages.yml", "towers.reload"),
+            Subcommand("start", "towers.start"),
+            Subcommand("stop", "towers.stop", alias = "abort"),
+            Subcommand("reset", "towers.reset"),
+            Subcommand("setteam", "towers.setteam"),
+            Subcommand("template", "towers.template"),
+            Subcommand("baseline", "towers.baseline"),
+            Subcommand("purge-legacy", "towers.purge-legacy"),
+            Subcommand("reload", "towers.reload"),
         )
     }
 }

@@ -24,7 +24,7 @@ class WorldSwapStrategy(
 ) : ResetStrategy {
     override val id: String get() = "WORLD_SWAP"
 
-    override val unit: String get() = "region files"
+    override val unit: String get() = "region-files"
 
     override var isRunning: Boolean = false
         private set
@@ -79,10 +79,10 @@ class WorldSwapStrategy(
 
         isRunning = true
         val startedAt = System.nanoTime()
-        callbacks.onProgress(5, "Evacuating players")
+        callbacks.onProgress(5, "evacuating")
         val parked = evacuate(world, fallback)
 
-        callbacks.onProgress(20, "Unloading world")
+        callbacks.onProgress(20, "unloading")
         if (!Bukkit.unloadWorld(world, false)) {
             isRunning = false
             sendBack(parked, world)
@@ -109,7 +109,7 @@ class WorldSwapStrategy(
                     callbacks.onFailure("could not copy the pristine region files; see console")
                     return@sync
                 }
-                callbacks.onProgress(70, "Reloading world")
+                callbacks.onProgress(70, "loading")
                 val reloaded = reloadWorld(creator, parked)
                 isRunning = false
                 dirtyRegions.clear()
