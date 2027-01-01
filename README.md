@@ -13,6 +13,17 @@ anyone is playing or not, and it leaves the map wrecked after the first game.
 
 This plugin replaces all of it.
 
+### Get the original map
+
+- **Author's download:** <http://www.mediafire.com/download.php?ueljjm774oni5yz>
+- **Copy in this repository:**
+  [`original-map/The Towers (beta 1.0).zip`](<original-map/The Towers (beta 1.0).zip>),
+  kept here so the map survives if the original link ever goes away.
+
+The copy is the untouched file from that link (1,037,986 bytes, SHA-256
+`6063057218f94c86696cfef917af1122921a16687f0d4767bbf86f266323004a`). It is
+Quijx's work and is not covered by this repository's licence.
+
 ---
 
 ## What it does
@@ -161,8 +172,9 @@ step.
    use the same plugin name and `plugins/TheTowers` data folder, so config,
    stats and the pristine template carry across if you ever upgrade the
    server.
-2. Put the map folder in the server directory, next to your main world. The
-   folder name must match `world:` in the config (default `The Towers`).
+2. Unzip [the original map](#get-the-original-map) and put its `The Towers`
+   folder in the server directory, next to your main world. The folder name
+   must match `world:` in the config (default `The Towers`).
 3. Start the server. The plugin loads the world itself — no Multiverse
    required — then captures a pristine template and a container baseline.
 4. Optional but recommended: `/towers purge-legacy confirm` strips the original
@@ -419,4 +431,5 @@ work.
 
 ## Licence
 
-MIT.
+MIT for the plugin. The map in `original-map/` is not included in that; it
+belongs to its author, Quijx.
